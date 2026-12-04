@@ -27,4 +27,8 @@ no,nama,jumlah,spesifikasi,ukuran,material,fungsi,estimasi_harga,total
 26,Selang + fitting,1,1/2 inci 3m,-,kombinasi,jalur cairan,100000,100000
 27,Bracket + baut,1,M5/M6 set,-,besi,monting,100000,100000
 28,Bearing flange,2,8mm,-,baja,dudukan poros,60000,60000
-,,,,,,,,2700000
+29,Float switch,2,NC PP mini,-,plastik,level air kritis + warning,30000,30000
+30,LED 5mm,2,kuning + merah,-,plastik,indikator level,3000,3000
+31,Resistor,2,220 ohm 1/4W,-,karbon,batas arus LED,2000,2000
+32,Buzzer,1,aktif 5V,-,plastik,alarm air rendah,8000,8000
+,,,,,,,,2743000

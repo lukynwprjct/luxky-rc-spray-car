@@ -24,7 +24,8 @@ Modul penyemprot tanaman untuk mobil RC yang sudah ada. Mobil asli tidak diubah;
 - [x] Dokumentasi perakitan
 - [ ] Ukuran aktual mobil (menunggu pengukuran)
 - [ ] Render/STL final (butuh OpenSCAD di PC)
-- [ ] Sensor level air (load cell/float)
+- [x] Sensor level air (float switch + LED + buzzer)
+- [ ] Persentase level air (load cell/HC-SR04)
 
 ## Struktur
 ```

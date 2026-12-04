@@ -177,6 +177,11 @@ footer{text-align:center;font-size:10.5px;color:#94a3b8;padding:6px 0 0}
       <div class="val"><b id="pumpState" style="font-size:19px">OFF</b></div>
       <div class="hint" id="pumpHint">siap</div>
     </div>
+    <div class="card stat">
+      <span class="lbl">Air</span>
+      <div class="val"><b id="waterState" style="font-size:19px">OK</b></div>
+      <div class="hint" id="waterHint">level aman</div>
+    </div>
   </section>
 
   <!-- KONTROL TINGGI -->
@@ -370,6 +375,12 @@ async function refresh(){
   $('pumpState').style.color = s.pump ? '#16a34a' : '';
   $('pumpHint').textContent = s.pump ? ('sisa ' + s.left + ' dtk') : 'siap';
 
+  // level air
+  const low = !!s.water;
+  $('waterState').textContent = low ? 'RENDAH' : 'OK';
+  $('waterState').style.color = low ? '#dc2626' : '#16a34a';
+  $('waterHint').textContent = low ? 'isi ulang tangki' : 'level aman';
+
   // badge run
   const rb = $('runBadge');
   const running = s.mode === 3;
@@ -420,6 +431,9 @@ async function refresh(){
 
   $('btnUp').disabled = running;
   $('btnDown').disabled = running;
+  $('btnRun').disabled = running || low;
+  $('btnPump').disabled = low;
+  $('btnRowStart').disabled = low;
 }
 
 /* ---------- jog (tahan) ---------- */

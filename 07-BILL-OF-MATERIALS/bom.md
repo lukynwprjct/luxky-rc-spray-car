@@ -5,9 +5,9 @@ Sumber data: `bom.csv`. Semua harga **ESTIMASI** pasar Indonesia, cek ulang saat
 ## Total
 | | |
 |---|---|
-| Subtotal komponen | Rp 2.700.000 |
+| Subtotal komponen | Rp 2.743.000 |
 | Alat (kalau belum punya) | ± Rp 400.000 |
-| **Total** | **± Rp 2.700.000 – 3.100.000** |
+| **Total** | **± Rp 2.743.000 – 3.143.000** |
 
 ## Penghematan / opsi
 | Ganti | Dari | Ke | Hemat |

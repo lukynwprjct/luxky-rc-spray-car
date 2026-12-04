@@ -203,6 +203,11 @@ footer{text-align:center;font-size:10.5px;color:#94a3b8;padding:6px 0 0}
       <div class="val"><b id="pumpState" style="font-size:19px">OFF</b></div>
       <div class="hint" id="pumpHint">siap</div>
     </div>
+    <div class="card stat">
+      <span class="lbl">Air</span>
+      <div class="val"><b id="waterState" style="font-size:19px">OK</b></div>
+      <div class="hint" id="waterHint">level aman</div>
+    </div>
   </section>
 
   <!-- KONTROL TINGGI -->
@@ -396,6 +401,12 @@ async function refresh(){
   $('pumpState').style.color = s.pump ? '#16a34a' : '';
   $('pumpHint').textContent = s.pump ? ('sisa ' + s.left + ' dtk') : 'siap';
 
+  // level air
+  const low = !!s.water;
+  $('waterState').textContent = low ? 'RENDAH' : 'OK';
+  $('waterState').style.color = low ? '#dc2626' : '#16a34a';
+  $('waterHint').textContent = low ? 'isi ulang tangki' : 'level aman';
+
   // badge run
   const rb = $('runBadge');
   const running = s.mode === 3;
@@ -446,6 +457,9 @@ async function refresh(){
 
   $('btnUp').disabled = running;
   $('btnDown').disabled = running;
+  $('btnRun').disabled = running || low;
+  $('btnPump').disabled = low;
+  $('btnRowStart').disabled = low;
 }
 
 /* ---------- jog (tahan) ---------- */
@@ -561,6 +575,13 @@ setInterval(() => { if(Date.now() - lastLog > 8000){ lastLog = Date.now(); loadL
 #define PIN_LIM_BOT   33   // limit switch bawah (NO ke GND)
 #define PIN_PUMP      13   // relay pompa
 #define PIN_DHT        4   // data DHT22
+#define PIN_FLOAT     18   // float switch NC: LOW = air cukup
+#define PIN_FLOAT_WARN 19  // float switch 15% (opsional)
+#define PIN_LED_Y     21   // LED kuning (15%)
+#define PIN_LED_R     22   // LED merah (5%)
+#define PIN_BUZZER    23   // buzzer aktif
+
+#define HAS_WARN_FLOAT 0   // set 1 kalau float switch kedua dipasang
 
 /* ---------------- KONSTANTA ---------------- */
 #define AP_PASS        "spraybot123"
@@ -632,6 +653,12 @@ uint16_t rowDone     = 0;
 float    tempC      = NAN;
 float    humPct     = NAN;
 uint32_t lastDhtMs  = 0;
+
+// level air
+bool     waterLowStable  = false;
+bool     waterWarnStable = false;
+uint32_t buzzerNextMs    = 0;
+bool     buzzerOn        = false;
 
 // waktu & wifi
 bool     timeSynced = false;
@@ -839,6 +866,7 @@ void motionTick() {
    POMPA
    ============================================================ */
 void startPump(uint32_t sec) {
+  if (waterLowStable) return;            // jangan nyala kalau air kritis
   pumpCycle = false;
   pumpPhase = 0;
   digitalWrite(PIN_PUMP, HIGH);
@@ -853,6 +881,7 @@ void stopPump() {
 
 // siklus nyala/mati sesuai kalibrasi
 void startPumpCycle() {
+  if (waterLowStable) return;            // fail-safe level air
   pumpCycle = true;
   pumpPhase = 1;
   digitalWrite(PIN_PUMP, HIGH);
@@ -950,6 +979,47 @@ void dhtTick() {
   if (dhtRead(t, h)) {
     tempC  = t;
     humPct = h;
+  }
+}
+
+/* ============================================================
+   LEVEL AIR (float switch)
+   ============================================================ */
+bool readFloat(int pin) {
+  static bool stable[2] = {false, false};
+  static uint32_t last[2] = {0, 0};
+  int idx = (pin == PIN_FLOAT_WARN) ? 1 : 0;
+  bool raw = (digitalRead(pin) == HIGH);   // NC terbuka = air rendah
+  if (raw != stable[idx] && (uint32_t)(millis() - last[idx]) > 300) {
+    stable[idx] = raw;
+    last[idx]  = millis();
+  }
+  return stable[idx];
+}
+
+void updateWater() {
+  waterLowStable = readFloat(PIN_FLOAT);
+  if (HAS_WARN_FLOAT) waterWarnStable = readFloat(PIN_FLOAT_WARN);
+  else                waterWarnStable = waterLowStable;
+
+  digitalWrite(PIN_LED_R, waterLowStable ? HIGH : LOW);
+  digitalWrite(PIN_LED_Y, (!waterLowStable && waterWarnStable) ? HIGH : LOW);
+
+  if (waterLowStable) stopPumpCycle();   // pompa mati, siklus berhenti
+}
+
+void buzzerTick() {
+  uint32_t now = millis();
+  if (!waterLowStable) {
+    digitalWrite(PIN_BUZZER, LOW);
+    buzzerOn     = false;
+    buzzerNextMs = now;
+    return;
+  }
+  if ((int32_t)(now - buzzerNextMs) >= 0) {
+    buzzerOn = !buzzerOn;
+    digitalWrite(PIN_BUZZER, buzzerOn ? HIGH : LOW);
+    buzzerNextMs = now + (buzzerOn ? 150 : 1850);
   }
 }
 
@@ -1095,6 +1165,8 @@ void handleStatus() {
   j += ",\"rows\":"        + String((unsigned)rows);
   j += ",\"rowMode\":"     + String(rowMode ? "true" : "false");
   j += ",\"rowPhase\":"    + String((int)rowPhase);
+  j += ",\"water\":"       + String(waterLowStable ? "true" : "false");
+  j += ",\"waterWarn\":"   + String(waterWarnStable ? "true" : "false");
   j += ",\"ip\":\""   + WiFi.localIP().toString() + "\"";
   j += ",\"ap\":\""   + jsonEsc(apSsid) + "\"";
   j += ",\"ssid\":\"" + jsonEsc(staSsid) + "\"";
@@ -1172,6 +1244,10 @@ void handleSetMax() {
 }
 
 void handlePump() {
+  if (waterLowStable) {
+    server.send(409, "application/json", "{\"ok\":false,\"msg\":\"air rendah\"}");
+    return;
+  }
   int s = server.arg("sec").toInt();
   if (s < 1)   s = 1;
   if (s > 600) s = 600;
@@ -1187,6 +1263,10 @@ void handlePumpOff() {
 }
 
 void handleRun() {
+  if (waterLowStable) {
+    server.send(409, "application/json", "{\"ok\":false,\"msg\":\"air rendah\"}");
+    return;
+  }
   uint8_t startPct = maxSteps ? (uint8_t)((curPos * 100L) / (long)maxSteps) : 0;
 
   mode       = MODE_SWEEP;
@@ -1262,6 +1342,10 @@ void handleStop() {
 }
 
 void handleRowStart() {
+  if (waterLowStable) {
+    server.send(409, "application/json", "{\"ok\":false,\"msg\":\"air rendah\"}");
+    return;
+  }
   rowMode  = true;
   rowPhase = 1;
   rowDone  = 0;
@@ -1352,10 +1436,18 @@ void setup() {
   pinMode(PIN_PUMP, OUTPUT);
   pinMode(PIN_LIM_TOP, INPUT_PULLUP);
   pinMode(PIN_LIM_BOT, INPUT_PULLUP);
+  pinMode(PIN_FLOAT, INPUT_PULLUP);
+  if (HAS_WARN_FLOAT) pinMode(PIN_FLOAT_WARN, INPUT_PULLUP);
+  pinMode(PIN_LED_Y, OUTPUT);
+  pinMode(PIN_LED_R, OUTPUT);
+  pinMode(PIN_BUZZER, OUTPUT);
 
   digitalWrite(PIN_EN, HIGH);    // driver OFF dulu
   digitalWrite(PIN_PUMP, LOW);
   digitalWrite(PIN_STEP, LOW);
+  digitalWrite(PIN_LED_Y, LOW);
+  digitalWrite(PIN_LED_R, LOW);
+  digitalWrite(PIN_BUZZER, LOW);
 
   loadSettings();
 
@@ -1439,7 +1531,9 @@ void loop() {
     else        startMove(0, intervalForDuration(downMs));
   }
 
+  updateWater();
   pumpTick();
+  buzzerTick();
 
   // mode lahan: bergantian aktif (semprot+gerak) <-> jeda (mati+diam)
   if (rowMode && rowPhase && (int32_t)(millis() - rowEndMs) >= 0) {

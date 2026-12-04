@@ -28,6 +28,7 @@ tanpa perlu WiFi router.
 | RUN | Pompa + stepper jalan bersamaan, jumlah bolak-balik bisa diatur |
 | Mode Lahan | Aktif (semprot + nozzle gerak) ↔ jeda (pompa mati + nozzle diam), durasi per fase diatur |
 | DHT22 | Suhu & kelembapan tampil realtime |
+| Level air | Float switch NC: pompa mati otomatis, LED merah + buzzer saat kritis |
 | Riwayat | Tanggal, jam, durasi, suhu, kelembapan, tinggi — tersimpan di flash |
 | Jam | NTP otomatis kalau ada internet, atau sinkron dari jam HP |
 
@@ -76,6 +77,19 @@ Pakai `INPUT_PULLUP`, jadi tidak perlu resistor. Tekan = LOW.
 | VCC | 3V3 |
 | DATA | GPIO4 (tambah resistor 10k ke 3V3) |
 | GND | GND |
+
+### Float switch + LED + buzzer
+
+| Komponen | ESP32 |
+|---|---|
+| Float switch (NC) | GPIO18 → GND |
+| Float switch 15% (opsional) | GPIO19 → GND, set `HAS_WARN_FLOAT 1` |
+| LED kuning | GPIO21 → 220Ω → LED → GND |
+| LED merah | GPIO22 → 220Ω → LED → GND |
+| Buzzer aktif | GPIO23 → GND |
+
+`INPUT_PULLUP`: air cukup = LOW, air kritis = HIGH. Pompa mati otomatis saat kritis,
+LED merah nyala, buzzer beep. Pompa boleh nyala lagi setelah air di atas batas.
 
 > ⚠️ Sisi 220V relay/contactor **jangan disentuh** kalau belum paham listrik.
 > Pakai relay yang ratingnya di atas arus pompa, dan beri grounding.
@@ -183,6 +197,8 @@ Setelah firmware pertama masuk, update berikutnya tidak perlu colok USB:
 | Pompa nyala terus | Relay aktif LOW — ganti `digitalWrite` jadi terbalik |
 | Tidak bisa buka 192.168.4.1 | HP balik ke data seluler — matikan data, atau lupa jaringan lama |
 | Jam salah | Tekan **Sinkron jam dari HP**, atau sambungkan ke WiFi berinternet |
+| Air RENDAH padahal penuh | float switch kebalik / kabel putus | cek continuity, balik posisi pelampung |
+| Pompa mati sendiri | float switch membaca kritis | isi air, cek kontak, cek debounce |
 
 ---
 
