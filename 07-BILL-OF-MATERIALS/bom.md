@@ -2,6 +2,18 @@
 
 Sumber data: `bom.csv`. Semua harga **ESTIMASI** pasar Indonesia, cek ulang saat beli.
 
+> **Ini daftar rencana belanja, bukan barang yang sudah dibeli.** Belum ada pembelian tercatat.
+
+## Katalog visual
+![Daftar komponen](bom-komponen.png)
+
+Gambar di atas dibuat otomatis dari `bom.csv` (ikon vektor, bukan foto produk).
+Regenerate:
+
+```bash
+python3 generate_bom_image.py
+```
+
 ## Total
 | | |
 |---|---|

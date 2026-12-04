@@ -36,7 +36,7 @@ LUXKY-RC-SPRAY-CAR/
 ├── 04-GAMBAR-TEKNIK/      SVG teknik + generator
 ├── 05-CAD-SOURCE/         luxky_spray_car.scad (parametrik)
 ├── 06-WIRING-DIAGRAM/     wiring.md
-├── 07-BILL-OF-MATERIALS/  bom.csv + bom.md
+├── 07-BILL-OF-MATERIALS/  bom.csv + bom.md + bom-komponen.png
 ├── 08-DOKUMENTASI/        feasibility.md, assembly.md
 └── 09-ESP32-FIRMWARE/     firmware (next)
 ```
