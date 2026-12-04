@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Modul Penyemprot Tanaman Otomatis untuk Mobil RC</title>
+<style>
+:root { --ink:#111; --muted:#555; }
+* { box-sizing: border-box; }
+html, body { margin:0; padding:0; }
+body {
+  background:#e9edf2; color:var(--ink);
+  font-family: "Times New Roman", Times, serif;
+  font-size: 12pt; line-height: 1.55;
+}
+.sheet {
+  background:#fff; max-width: 210mm; margin: 10mm auto; padding: 22mm 20mm 20mm 25mm;
+  box-shadow: 0 2px 12px rgba(0,0,0,.15);
+}
+h1, h2, h3 { font-family: "Times New Roman", Times, serif; color:#000; }
+h1 {
+  font-size: 15pt; text-align:center; text-transform: uppercase;
+  margin: 0 0 14pt 0; padding-bottom: 6pt; border-bottom: 2px solid #000;
+  page-break-after: avoid;
+}
+h2 { font-size: 13pt; margin: 16pt 0 6pt; page-break-after: avoid; }
+h3 { font-size: 12pt; margin: 12pt 0 4pt; page-break-after: avoid; }
+p { margin: 0 0 8pt; text-align: justify; }
+ul, ol { margin: 0 0 8pt 0; padding-left: 22pt; }
+li { margin-bottom: 3pt; }
+table { width:100%; border-collapse: collapse; margin: 8pt 0 12pt; font-size: 10.5pt; page-break-inside: auto; }
+th, td { border: 1px solid #333; padding: 4pt 6pt; vertical-align: top; }
+th { background: #f0f2f5; font-weight: bold; text-align: left; }
+tr { page-break-inside: avoid; }
+img { display:block; max-width:100%; max-height: 140mm; margin: 4pt auto 2pt; page-break-inside: avoid; }
+figure { margin: 10pt 0 14pt; text-align:center; page-break-inside: avoid; }
+img[src*="bom-komponen"] { max-height: 215mm; }
+figcaption { font-size:10pt; color:#444; font-style:italic; margin-top:2pt; }
+pre { background:#f6f7f9; border:1px solid #ccd; padding:8pt; font-size:9.5pt;
+      white-space:pre-wrap; font-family: "DejaVu Sans Mono", monospace; page-break-inside: avoid; }
+code { font-family: "DejaVu Sans Mono", monospace; font-size: 10pt; background:#f1f3f6; padding:0 2px; }
+a { color:#0b4f9c; text-decoration:none; }
+hr { border:0; border-top:1px solid #999; margin: 12pt 0; }
+.pb { page-break-after: always; height:0; }
+.toc ul { list-style:none; padding-left:0; }
+.toc li { margin: 3pt 0; }
+.toc li.lvl1 { font-weight:bold; margin-top:8pt; }
+.toc li.lvl2 { padding-left: 18pt; font-weight:normal; }
+.toc a { color:#111; }
+.cover { text-align:center; page-break-after: always; }
+.cover .sp { height: 30mm; }
+.cover .kicker { font-size:12pt; letter-spacing:2px; text-transform:uppercase; }
+.cover h1.ct { border:0; font-size:22pt; text-transform:uppercase; page-break-before:avoid;
+               margin: 6mm 0 3mm; line-height:1.25; }
+.cover .sub { font-size:13pt; color:#222; margin-bottom: 18mm; }
+.cover .logo { width:38mm; height:38mm; border:2px dashed #bbb; border-radius:50%;
+               margin: 0 auto 10mm; display:flex; align-items:center; justify-content:center;
+               font-size:9pt; color:#888; }
+.cover .ident { width: 75%; margin: 0 auto; text-align:left; font-size:12pt; }
+.cover .ident div { display:flex; }
+.cover .ident span.k { width: 40mm; }
+.cover .ident span.v { font-weight:bold; }
+.cover .school { margin-top: 20mm; font-size:15pt; font-weight:bold; text-transform:uppercase; }
+.cover .year { font-size:13pt; margin-top:2mm; }
+@media print {
+  body { background:#fff; }
+  .sheet { box-shadow:none; margin:0; max-width:none; padding:0; }
+  @page { size: A4; margin: 20mm 18mm 18mm 25mm; }
+}
+</style>
+</head>
+<body>
+<div class="sheet">
+
+<section class="cover">
+  <div class="sp"></div>
+  <div class="kicker">Laporan Proyek</div>
+  <div class="logo">LOGO<br>SEKOLAH</div>
+  <h1 class="ct">Modul Penyemprot Tanaman Otomatis untuk Mobil RC</h1>
+  <div class="sub">Laporan Proyek Perancangan Alat</div>
+  <div class="ident">
+    <div><span class="k">Disusun oleh</span><span class="v">: [Nama Penyusun]</span></div>
+    <div><span class="k">NIS</span><span class="v">: [NIS]</span></div>
+    <div><span class="k">Kelas / Jurusan</span><span class="v">: [Kelas / Jurusan]</span></div>
+    <div><span class="k">Guru Pembimbing</span><span class="v">: [Nama Guru Pembimbing]</span></div>
+  </div>
+  <div class="school">SMK Negeri 1 [Nama Kota]</div>
+  <div class="year">2026</div>
+</section>
+
+<h1 id="halaman-pengesahan">HALAMAN PENGESAHAN</h1>
+<p>Laporan proyek dengan judul <strong>"Modul Penyemprot Tanaman Otomatis untuk Mobil RC"</strong> ini telah disusun dan diperiksa sebagai salah satu syarat penyelesaian tugas proyek.</p>
+<table><tbody><tr><td>Disusun oleh</td><td>: .........................................</td></tr><tr><td>NIS</td><td>: .........................................</td></tr><tr><td>Kelas / Jurusan</td><td>: .........................................</td></tr></tbody></table>
+<br>
+<table><thead><tr><th>Jabatan</th><th>Nama</th><th>Tanda Tangan</th></tr></thead><tbody><tr><td>Guru Pembimbing</td><td>.........................................</td><td>.........................</td></tr><tr><td>Kepala Program Keahlian</td><td>.........................................</td><td>.........................</td></tr><tr><td>Kepala Sekolah</td><td>.........................................</td><td>.........................</td></tr></tbody></table>
+<br>
+<p>Mengetahui,</p>
+<p>Kepala SMK Negeri 1 [Nama Kota]</p>
+<br><br><br>
+<p>.........................................</p>
+<div class="pb"></div>
+<h1 id="kata-pengantar">KATA PENGANTAR</h1>
+<p>Puji syukur penulis panjatkan kepada Tuhan Yang Maha Esa karena atas rahmat-Nya laporan proyek <strong>"Modul Penyemprot Tanaman Otomatis untuk Mobil RC"</strong> dapat diselesaikan.</p>
+<p>Proyek ini berawal dari kebutuhan penyemprotan tanaman pada lahan yang memiliki jarak tanam tidak beraturan. Penyemprotan manual membutuhkan waktu lama, tenaga besar, dan hasilnya kurang merata. Modul ini dirancang sebagai alat tambahan (*add-on*) yang dipasang pada mobil RC yang sudah ada, sehingga tidak perlu membuat kendaraan baru.</p>
+<p>Laporan ini memuat latar belakang, landasan teori, perancangan mekanik dan elektronik, daftar bahan, analisis kelayakan, serta rencana pengujian. Penulis menyadari laporan ini masih jauh dari sempurna. Oleh karena itu, kritik dan saran yang membangun sangat diharapkan.</p>
+<p>Penulis mengucapkan terima kasih kepada guru pembimbing, pihak sekolah, serta teman-teman yang telah membantu proses perancangan alat ini.</p>
+<p>[Nama Kota], .................. 2026</p>
+<p>Penyusun</p>
+<div class="pb"></div>
+<h1 id="daftar-isi">DAFTAR ISI</h1>
+<nav class="toc"><ul><li class="lvl1"><a href="#halaman-pengesahan">HALAMAN PENGESAHAN</a></li><li class="lvl1"><a href="#kata-pengantar">KATA PENGANTAR</a></li><li class="lvl1"><a href="#bab-i-pendahuluan">BAB I PENDAHULUAN</a></li><li class="lvl2"><a href="#1-1-latar-belakang">1.1 Latar Belakang</a></li><li class="lvl2"><a href="#1-2-rumusan-masalah">1.2 Rumusan Masalah</a></li><li class="lvl2"><a href="#1-3-tujuan">1.3 Tujuan</a></li><li class="lvl2"><a href="#1-4-manfaat">1.4 Manfaat</a></li><li class="lvl2"><a href="#1-5-batasan-masalah">1.5 Batasan Masalah</a></li><li class="lvl1"><a href="#bab-ii-landasan-teori">BAB II LANDASAN TEORI</a></li><li class="lvl2"><a href="#2-1-mobil-rc">2.1 Mobil RC</a></li><li class="lvl2"><a href="#2-2-motor-stepper-dan-driver">2.2 Motor Stepper dan Driver</a></li><li class="lvl2"><a href="#2-3-esp32">2.3 ESP32</a></li><li class="lvl2"><a href="#2-4-pompa-diaphragm-dan-solenoid-valve">2.4 Pompa Diaphragm dan Solenoid Valve</a></li><li class="lvl2"><a href="#2-5-sensor-level-air">2.5 Sensor Level Air</a></li><li class="lvl2"><a href="#2-6-limit-switch">2.6 Limit Switch</a></li><li class="lvl1"><a href="#bab-iii-perancangan">BAB III PERANCANGAN</a></li><li class="lvl2"><a href="#3-1-gambaran-umum-sistem">3.1 Gambaran Umum Sistem</a></li><li class="lvl2"><a href="#3-2-spesifikasi-alat">3.2 Spesifikasi Alat</a></li><li class="lvl2"><a href="#3-3-perancangan-mekanik">3.3 Perancangan Mekanik</a></li><li class="lvl2"><a href="#3-4-perancangan-elektrik">3.4 Perancangan Elektrik</a></li><li class="lvl2"><a href="#3-5-perancangan-perangkat-lunak">3.5 Perancangan Perangkat Lunak</a></li><li class="lvl1"><a href="#bab-iv-bill-of-materials-dan-anggaran">BAB IV BILL OF MATERIALS DAN ANGGARAN</a></li><li class="lvl2"><a href="#4-1-daftar-komponen">4.1 Daftar Komponen</a></li><li class="lvl2"><a href="#4-2-rincian-biaya">4.2 Rincian Biaya</a></li><li class="lvl2"><a href="#4-3-analisis-kelayakan-beban">4.3 Analisis Kelayakan Beban</a></li><li class="lvl1"><a href="#bab-v-hasil-dan-pembahasan">BAB V HASIL DAN PEMBAHASAN</a></li><li class="lvl2"><a href="#5-1-status-pengembangan">5.1 Status Pengembangan</a></li><li class="lvl2"><a href="#5-2-rencana-pengujian">5.2 Rencana Pengujian</a></li><li class="lvl2"><a href="#5-3-pembahasan">5.3 Pembahasan</a></li><li class="lvl2"><a href="#5-4-kendala">5.4 Kendala</a></li><li class="lvl1"><a href="#bab-vi-penutup">BAB VI PENUTUP</a></li><li class="lvl2"><a href="#6-1-kesimpulan">6.1 Kesimpulan</a></li><li class="lvl2"><a href="#6-2-saran">6.2 Saran</a></li><li class="lvl1"><a href="#daftar-pustaka">DAFTAR PUSTAKA</a></li><li class="lvl1"><a href="#lampiran">LAMPIRAN</a></li><li class="lvl2"><a href="#lampiran-a-daftar-bahan-lengkap">Lampiran A — Daftar Bahan Lengkap</a></li><li class="lvl2"><a href="#lampiran-b-berkas-proyek">Lampiran B — Berkas Proyek</a></li></ul></nav>
+<div class="pb"></div>
+<h1 id="bab-i-pendahuluan">BAB I PENDAHULUAN</h1>
+<h2 id="1-1-latar-belakang">1.1 Latar Belakang</h2>
+<p>Penyemprotan tanaman merupakan pekerjaan rutin di bidang pertanian dan perkebunan. Pada lahan dengan jarak tanam tidak beraturan, penyemprotan manual membutuhkan banyak waktu dan tenaga. Petani juga harus berjalan bolak-balik sambil membawa tangki semprot yang berat.</p>
+<p>Mobil RC (radio control) merupakan kendaraan yang mudah dikendalikan dan sudah banyak digunakan untuk proyek robotika. Dengan menambahkan modul penyemprot, mobil RC dapat dimanfaatkan sebagai kendaraan penyemprot jarak jauh. Operator cukup mengendalikan mobil dari jarak aman, sehingga tidak perlu berjalan di antara tanaman.</p>
+<p>Berdasarkan hal tersebut, penulis merancang <strong>modul penyemprot tanaman otomatis</strong> yang dipasang di bagian belakang mobil RC. Modul ini memiliki dua kepala semprot yang bergerak naik-turun secara berlawanan arah untuk menyesuaikan tinggi tanaman, serta dapat dikalibrasi langsung melalui halaman web tanpa mengubah program.</p>
+<h2 id="1-2-rumusan-masalah">1.2 Rumusan Masalah</h2>
+<ol>
+<li>Bagaimana merancang modul penyemprot yang dapat dipasang dan dilepas pada mobil RC tanpa merusak mobil aslinya?</li>
+<li>Bagaimana menggerakkan dua kepala semprot naik-turun secara berlawanan arah dengan satu motor stepper?</li>
+<li>Bagaimana mengatur waktu naik, waktu turun, dan waktu pompa melalui halaman web?</li>
+<li>Bagaimana menghentikan pompa secara otomatis ketika air hampir habis?</li>
+</ol>
+<h2 id="1-3-tujuan">1.3 Tujuan</h2>
+<ol>
+<li>Membuat modul penyemprot tanaman yang bersifat *bolt-on* pada mobil RC.</li>
+<li>Membuat mekanisme dua *carriage* (kereta) yang bergerak berlawanan arah menggunakan satu stepper dan sabuk.</li>
+<li>Membuat antarmuka web pada ESP32 untuk kalibrasi durasi gerak dan durasi pompa.</li>
+<li>Menambahkan pengaman level air agar pompa tidak menyala saat tangki kosong.</li>
+</ol>
+<h2 id="1-4-manfaat">1.4 Manfaat</h2>
+<table><thead><tr><th>Untuk</th><th>Manfaat</th></tr></thead><tbody><tr><td>Siswa</td><td>Melatih perancangan mekanik, elektronik, dan pemrograman dalam satu proyek</td></tr><tr><td>Sekolah</td><td>Menambah alat peraga untuk pembelajaran robotika dan otomasi</td></tr><tr><td>Petani / pengguna</td><td>Mengurangi tenaga dan waktu penyemprotan pada lahan dengan jarak tanam tidak beraturan</td></tr></tbody></table>
+<h2 id="1-5-batasan-masalah">1.5 Batasan Masalah</h2>
+<ol>
+<li>Modul dipasang pada mobil RC yang sudah ada, bukan membuat mobil baru.</li>
+<li>Kapasitas tangki dibatasi <strong>5 liter</strong> agar beban mobil masih aman.</li>
+<li>Tinggi tanaman yang dilayani <strong>1–1,5 meter</strong>.</li>
+<li>Kontrol dilakukan melalui <strong>hotspot WiFi ESP32</strong>, tanpa aplikasi Android khusus.</li>
+<li>Cairan yang diuji adalah <strong>air</strong>; penggunaan pestisida dilakukan terpisah dengan alat pelindung diri.</li>
+</ol>
+<div class="pb"></div>
+<h1 id="bab-ii-landasan-teori">BAB II LANDASAN TEORI</h1>
+<h2 id="2-1-mobil-rc">2.1 Mobil RC</h2>
+<p>Mobil RC adalah kendaraan mainan berukuran kecil yang dikendalikan menggunakan gelombang radio. Pada proyek ini mobil RC hanya berfungsi sebagai penggerak dan pengarah, sedangkan modul semprot merupakan alat tambahan yang dipasang di belakang.</p>
+<h2 id="2-2-motor-stepper-dan-driver">2.2 Motor Stepper dan Driver</h2>
+<p>Motor stepper adalah motor listrik yang berputar dalam langkah-langkah kecil (step) yang tetap. Karena posisinya dapat dihitung, motor ini cocok untuk gerakan naik-turun yang presisi.</p>
+<table><thead><tr><th>Bagian</th><th>Fungsi</th></tr></thead><tbody><tr><td>Motor stepper</td><td>Mengubah pulsa listrik menjadi putaran bertahap</td></tr><tr><td>Driver (TB6600)</td><td>Menguatkan sinyal dari ESP32 menjadi arus motor</td></tr><tr><td>Sinyal STEP</td><td>Satu pulsa = satu langkah putaran</td></tr><tr><td>Sinyal DIR</td><td>Menentukan arah putaran</td></tr><tr><td>Sinyal EN</td><td>Mengaktifkan atau mematikan driver</td></tr></tbody></table>
+<p>Pada proyek ini motor stepper memutar *sprocket* yang menarik sabuk (*belt*). Sabuk dihubungkan ke dua carriage sehingga ketika satu carriage naik, carriage lainnya turun.</p>
+<h2 id="2-3-esp32">2.3 ESP32</h2>
+<p>ESP32 adalah mikrokontroler dengan WiFi dan Bluetooth bawaan. ESP32 digunakan sebagai otak sistem karena dapat:</p>
+<ol>
+<li>Membaca tombol dan sensor.</li>
+<li>Mengendalikan motor stepper dan relay.</li>
+<li>Menjalankan server web sehingga pengaturan dapat diubah dari HP.</li>
+<li>Menyimpan pengaturan di memori NVS agar tidak hilang saat listrik mati.</li>
+</ol>
+<h2 id="2-4-pompa-diaphragm-dan-solenoid-valve">2.4 Pompa Diaphragm dan Solenoid Valve</h2>
+<p>Pompa diaphragm 12 V digunakan untuk mengalirkan cairan dari tangki ke nozzle. Pompa jenis ini tahan terhadap cairan yang mengandung partikel kecil dan tidak memerlukan *priming*.</p>
+<p>*Solenoid valve* tipe <strong>NC (normally closed)</strong> dipakai sebagai katup. Saat listrik mati, katup otomatis menutup sehingga cairan tidak menetes.</p>
+<h2 id="2-5-sensor-level-air">2.5 Sensor Level Air</h2>
+<p>Sensor level air yang dipakai adalah <strong>float switch</strong> (pelampung). Prinsip kerjanya sederhana: pelampung naik-turun menggerakkan kontak di dalam tabung. Kontak ini dibaca ESP32 sebagai sinyal "air cukup" atau "air habis".</p>
+<p>Kelebihan float switch adalah murah, tidak perlu kalibrasi, dan tidak terpengaruh warna cairan. Kekurangannya hanya dapat membaca satu titik ketinggian, bukan persentase.</p>
+<h2 id="2-6-limit-switch">2.6 Limit Switch</h2>
+<p>Limit switch adalah tombol mikro yang ditekan oleh bagian mekanik yang bergerak. Pada proyek ini limit switch dipasang di ujung atas dan ujung bawah lintasan. Fungsinya sebagai <strong>batas pengaman</strong>: jika sabuk selip atau kalibrasi durasi terlalu panjang, motor tetap berhenti.</p>
+<div class="pb"></div>
+<h1 id="bab-iii-perancangan">BAB III PERANCANGAN</h1>
+<h2 id="3-1-gambaran-umum-sistem">3.1 Gambaran Umum Sistem</h2>
+<figure><img src="diagram-blok.svg" alt="Diagram blok sistem"><figcaption>Diagram blok sistem</figcaption></figure>
+<p>Sistem terdiri dari tiga bagian:</p>
+<ol>
+<li><strong>Mekanik</strong> — rangka, tangki, dua pilar, sabuk, dua carriage, dan nozzle.</li>
+<li><strong>Elektrik</strong> — baterai 12 V, fuse, buck converter, ESP32, driver stepper, relay, pompa, dan solenoid.</li>
+<li><strong>Perangkat lunak</strong> — firmware ESP32 dan halaman web untuk kalibrasi.</li>
+</ol>
+<h2 id="3-2-spesifikasi-alat">3.2 Spesifikasi Alat</h2>
+<table><thead><tr><th>Parameter</th><th>Nilai</th></tr></thead><tbody><tr><td>Tinggi tanaman</td><td>1–1,5 m</td></tr><tr><td>Kapasitas tangki</td><td>5 L</td></tr><tr><td>Berat mobil RC</td><td>&lt; 5 kg</td></tr><tr><td>Berat modul (estimasi)</td><td>± 14,6 kg termasuk air</td></tr><tr><td>Motor penggerak</td><td>Stepper NEMA 23 + driver TB6600</td></tr><tr><td>Mekanisme</td><td>2 pilar, sabuk, 2 carriage berlawanan arah</td></tr><tr><td>Kontrol</td><td>ESP32, web melalui hotspot WiFi</td></tr><tr><td>Daya</td><td>Baterai 12 V 5 Ah</td></tr><tr><td>Pengaman</td><td>Limit switch atas/bawah, float switch, fuse 10 A</td></tr></tbody></table>
+<h2 id="3-3-perancangan-mekanik">3.3 Perancangan Mekanik</h2>
+<figure><img src="../../04-GAMBAR-TEKNIK/frame_top.svg" alt="Tampak atas rangka"><figcaption>Tampak atas rangka</figcaption></figure>
+<figure><img src="../../04-GAMBAR-TEKNIK/frame_side.svg" alt="Tampak samping rangka"><figcaption>Tampak samping rangka</figcaption></figure>
+<figure><img src="../../04-GAMBAR-TEKNIK/tower_detail.svg" alt="Detail pilar"><figcaption>Detail pilar</figcaption></figure>
+<figure><img src="../../04-GAMBAR-TEKNIK/exploded.svg" alt="Exploded view"><figcaption>Exploded view</figcaption></figure>
+<p>Prinsip kerja mekanisme:</p>
+<ol>
+<li>Satu motor stepper berada di tengah rangka.</li>
+<li>Motor memutar sprocket bawah; sprocket atas berfungsi sebagai pembalik sabuk.</li>
+<li>Sabuk dihubungkan ke dua carriage.</li>
+<li>Ketika carriage kanan turun, carriage kiri naik. Sebaliknya.</li>
+<li>Kedua carriage dibuat <strong>sama berat</strong> agar saling menyeimbangkan sehingga tidak jatuh saat listrik mati.</li>
+</ol>
+<p>Rangka dibuat dari hollow aluminium agar ringan. Modul diikat ke <strong>chassis logam</strong> mobil menggunakan baut M6 dan plat distribusi beban, bukan ke bodi plastik.</p>
+<h2 id="3-4-perancangan-elektrik">3.4 Perancangan Elektrik</h2>
+<h3 id="3-4-1-peta-pin-esp32">3.4.1 Peta Pin ESP32</h3>
+<table><thead><tr><th>Fungsi</th><th>GPIO</th><th>Keterangan</th></tr></thead><tbody><tr><td>STEP driver</td><td>26</td><td>pulsa langkah</td></tr><tr><td>DIR driver</td><td>27</td><td>arah putaran</td></tr><tr><td>EN driver</td><td>25</td><td>aktif LOW</td></tr><tr><td>Limit atas</td><td>32</td><td>INPUT_PULLUP</td></tr><tr><td>Limit bawah</td><td>33</td><td>INPUT_PULLUP</td></tr><tr><td>Relay pompa</td><td>13</td><td>aktif HIGH</td></tr><tr><td>DHT22</td><td>4</td><td>suhu dan kelembapan</td></tr><tr><td>Float switch</td><td>18</td><td>NC, LOW = air cukup</td></tr><tr><td>LED kuning</td><td>21</td><td>indikator level</td></tr><tr><td>LED merah</td><td>22</td><td>indikator kritis</td></tr><tr><td>Buzzer</td><td>23</td><td>alarm air rendah</td></tr></tbody></table>
+<h3 id="3-4-2-skema-daya">3.4.2 Skema Daya</h3>
+<pre>
+Baterai 12V ── fuse 10A ─┬── TB6600 ── stepper
+                         ├── relay ── pompa 12V
+                         ├── relay ── solenoid NC
+                         └── buck 12V→5V ── ESP32
+</pre>
+<p>Semua titik GND disatukan (*star ground*). Dioda flyback dipasang paralel terbalik pada pompa dan solenoid untuk menahan tegangan kejut saat dimatikan.</p>
+<h3 id="3-4-3-pengaman-level-air">3.4.3 Pengaman Level Air</h3>
+<pre>
+GPIO18 ──── float switch (NC) ──── GND
+</pre>
+<ul>
+<li>Air cukup: kontak tertutup, GPIO18 membaca LOW.</li>
+<li>Air kritis: kontak terbuka, GPIO18 membaca HIGH.</li>
+<li>Firmware mematikan pompa dan membunyikan buzzer.</li>
+<li>Sebagai pengaman tambahan, float switch dapat dipasang seri dengan kumparan relay, sehingga pompa tetap mati walaupun program *hang*.</li>
+</ul>
+<h2 id="3-5-perancangan-perangkat-lunak">3.5 Perancangan Perangkat Lunak</h2>
+<h3 id="3-5-1-fitur-firmware">3.5.1 Fitur Firmware</h3>
+<table><thead><tr><th>Fitur</th><th>Keterangan</th></tr></thead><tbody><tr><td>Mode manual</td><td>Tombol naik, turun, home, dan set maksimum</td></tr><tr><td>Kalibrasi durasi</td><td>Durasi naik, turun, dan jeda diatur dalam detik</td></tr><tr><td>Siklus pompa</td><td>Pompa nyala X detik, mati Y detik</td></tr><tr><td>Mode RUN</td><td>Pompa dan stepper berjalan bersamaan</td></tr><tr><td>Mode Lahan</td><td>Fase aktif (semprot + gerak) bergantian dengan fase jeda (pompa mati, nozzle diam)</td></tr><tr><td>Penyimpanan</td><td>Semua pengaturan disimpan di NVS, tidak hilang saat restart</td></tr><tr><td>Pengaman</td><td>Limit switch, float switch, tombol STOP</td></tr></tbody></table>
+<h3 id="3-5-2-kalibrasi-durasi">3.5.2 Kalibrasi Durasi</h3>
+<p>Firmware tidak memakai satuan *step per detik* agar pengguna tidak perlu menghitung. Pengguna cukup mengisi <strong>durasi penuh</strong> dalam detik. Firmware menghitung interval antar-step secara otomatis:</p>
+<pre>
+interval (µs) = (durasi_ms × 1000) / jumlah_step_maksimum
+</pre>
+<p>Nilai interval dibatasi antara 150 µs dan 200.000 µs agar motor tidak kehilangan langkah.</p>
+<h3 id="3-5-3-api-web">3.5.3 API Web</h3>
+<table><thead><tr><th>Endpoint</th><th>Fungsi</th></tr></thead><tbody><tr><td><code>/api/status</code></td><td>Data posisi, pompa, air, suhu</td></tr><tr><td><code>/api/run</code></td><td>Mulai mode RUN</td></tr><tr><td><code>/api/row</code></td><td>Mulai mode lahan</td></tr><tr><td><code>/api/stop</code></td><td>Hentikan semua</td></tr><tr><td><code>/api/timing</code></td><td>Simpan kalibrasi durasi</td></tr><tr><td><code>/api/pump</code></td><td>Tes pompa manual</td></tr><tr><td><code>/api/cal</code></td><td>Simpan posisi maksimum</td></tr><tr><td><code>/api/wifi</code></td><td>Simpan SSID dan password</td></tr></tbody></table>
+<h3 id="3-5-4-mode-lahan">3.5.4 Mode Lahan</h3>
+<p>Mode ini dibuat karena lahan memiliki jarak tanam tidak beraturan.</p>
+<table><thead><tr><th>Fase</th><th>Pompa</th><th>Stepper</th><th>Diatur oleh</th></tr></thead><tbody><tr><td>Aktif</td><td>siklus nyala/mati</td><td>naik-turun terus</td><td>durasi aktif (detik)</td></tr><tr><td>Jeda</td><td>mati</td><td>diam</td><td>durasi jeda (detik)</td></tr></tbody></table>
+<p>Jumlah baris dapat diisi, atau diisi <code>0</code> agar berjalan terus sampai tombol STOP ditekan.</p>
+<div class="pb"></div>
+<h1 id="bab-iv-bill-of-materials-dan-anggaran">BAB IV BILL OF MATERIALS DAN ANGGARAN</h1>
+<h2 id="4-1-daftar-komponen">4.1 Daftar Komponen</h2>
+<figure><img src="../../07-BILL-OF-MATERIALS/bom-komponen.png" alt="Katalog komponen"><figcaption>Katalog komponen</figcaption></figure>
+<h2 id="4-2-rincian-biaya">4.2 Rincian Biaya</h2>
+<table><thead><tr><th>Kelompok</th><th>Jumlah item</th><th>Estimasi</th></tr></thead><tbody><tr><td>Elektronik dan kontrol</td><td>7</td><td>Rp 570.000</td></tr><tr><td>Mekanik dan penggerak</td><td>8</td><td>Rp 1.200.000</td></tr><tr><td>Cairan dan semprot</td><td>6</td><td>Rp 580.000</td></tr><tr><td>Daya dan keamanan</td><td>7</td><td>Rp 400.000</td></tr><tr><td>Sensor</td><td>4</td><td>Rp 43.000</td></tr><tr><td><strong>Subtotal komponen</strong></td><td><strong>32</strong></td><td><strong>Rp 2.743.000</strong></td></tr><tr><td>Alat (jika belum punya)</td><td>—</td><td>± Rp 400.000</td></tr><tr><td><strong>Total</strong></td><td></td><td><strong>± Rp 3.143.000</strong></td></tr></tbody></table>
+<p>Rincian lengkap ada pada <code>07-BILL-OF-MATERIALS/bom.csv</code>. Harga bersifat estimasi dan dapat berubah.</p>
+<h2 id="4-3-analisis-kelayakan-beban">4.3 Analisis Kelayakan Beban</h2>
+<h3 id="4-3-1-berat-total">4.3.1 Berat Total</h3>
+<table><thead><tr><th>Komponen</th><th>Massa (kg)</th></tr></thead><tbody><tr><td>Air 5 L</td><td>5,0</td></tr><tr><td>Tangki dan fitting</td><td>0,6</td></tr><tr><td>Rangka dan plat</td><td>2,5</td></tr><tr><td>Tower, guide, sabuk, sprocket</td><td>2,0</td></tr><tr><td>Carriage, nozzle, selang</td><td>0,8</td></tr><tr><td>Pompa</td><td>0,9</td></tr><tr><td>Baterai 12 V 5 Ah</td><td>1,5</td></tr><tr><td>Box elektronik</td><td>0,7</td></tr><tr><td>Bracket dan baut</td><td>0,6</td></tr><tr><td><strong>Total modul</strong></td><td><strong>± 14,6</strong></td></tr><tr><td>Mobil RC</td><td>&lt; 5</td></tr><tr><td><strong>Total berjalan</strong></td><td><strong>± 19,6</strong></td></tr></tbody></table>
+<p>Rasio beban terhadap mobil sekitar <strong>3 : 1</strong>. Beban ini berat, sehingga pengujian harus dilakukan bertahap: mulai dari 1 liter, lalu 2 liter, baru 5 liter.</p>
+<h3 id="4-3-2-risiko-terguling">4.3.2 Risiko Terguling</h3>
+<p>Dengan tinggi titik berat 0,45 m dan lebar track 0,30 m:</p>
+<pre>
+a_tip = g × (track / 2) / h_cog
+a_tip = 9,81 × 0,15 / 0,45 = 3,27 m/s² ≈ 0,33 g
+</pre>
+<p>Grip ban di rumput sekitar 0,5 g, artinya mobil dapat terguling sebelum ban selip saat berbelok tajam. Karena itu:</p>
+<ol>
+<li>Tangki diletakkan serendah mungkin.</li>
+<li>Tower diturunkan saat transportasi.</li>
+<li>Kecepatan dibatasi saat menyemprot.</li>
+<li>Track roda diperlebar bila memungkinkan.</li>
+</ol>
+<h3 id="4-3-3-torsi-pengangkat">4.3.3 Torsi Pengangkat</h3>
+<p>Beban carriage diperkirakan 30 N dengan jari-jari sprocket 20 mm:</p>
+<pre>
+T = F × r = 30 × 0,02 = 0,6 Nm
+</pre>
+<table><thead><tr><th>Motor</th><th>Torsi</th><th>Keterangan</th></tr></thead><tbody><tr><td>NEMA 17 48 mm</td><td>± 0,55 Nm</td><td>kurang, perlu reduksi</td></tr><tr><td>NEMA 17 60 mm</td><td>± 1,0 Nm</td><td>cukup, lebih ringan</td></tr><tr><td>NEMA 23</td><td>1,2–3 Nm</td><td>sangat cukup, tetapi berat</td></tr></tbody></table>
+<h3 id="4-3-4-kekuatan-rangka">4.3.4 Kekuatan Rangka</h3>
+<p>Hollow 20×20×1,2 mm, bentang 400 mm, beban 150 N:</p>
+<pre>
+M = P·L/8 = 7,5 Nm
+σ = M·c/I = 14 MPa
+SF = 235/14 ≈ 16 (statis)
+</pre>
+<p>Dengan percepatan 3 g, tegangan menjadi ± 42 MPa dan *safety factor* turun menjadi ± 5,6. Rangka masih aman. Titik lemah justru ada pada <strong>bracket ke bodi plastik</strong>, sehingga pemasangan wajib menggunakan plat distribusi beban.</p>
+<h3 id="4-3-5-daya">4.3.5 Daya</h3>
+<table><thead><tr><th>Beban</th><th>Arus 12 V</th></tr></thead><tbody><tr><td>Pompa</td><td>2–3 A</td></tr><tr><td>Stepper</td><td>1,5 A</td></tr><tr><td>Solenoid</td><td>0,8 A</td></tr><tr><td>ESP32 dan sensor</td><td>0,3 A</td></tr><tr><td><strong>Arus puncak</strong></td><td><strong>± 5,6 A</strong></td></tr></tbody></table>
+<p>Fuse utama 10 A. Baterai 12 V 5 Ah cukup untuk pemakaian campuran sekitar 50–60 menit.</p>
+<div class="pb"></div>
+<h1 id="bab-v-hasil-dan-pembahasan">BAB V HASIL DAN PEMBAHASAN</h1>
+<h2 id="5-1-status-pengembangan">5.1 Status Pengembangan</h2>
+<table><thead><tr><th>Bagian</th><th>Status</th></tr></thead><tbody><tr><td>Perancangan mekanik (CAD)</td><td>Selesai, masih memakai ukuran estimasi</td></tr><tr><td>Gambar teknik</td><td>Selesai (4 gambar SVG)</td></tr><tr><td>Analisis kelayakan</td><td>Selesai</td></tr><tr><td>Daftar bahan dan anggaran</td><td>Selesai</td></tr><tr><td>Diagram wiring</td><td>Selesai</td></tr><tr><td>Firmware ESP32</td><td>Selesai (kalibrasi, mode lahan, pengaman air)</td></tr><tr><td>Halaman web</td><td>Selesai (status, kalibrasi, mode lahan)</td></tr><tr><td>Perakitan fisik</td><td>Belum dilakukan</td></tr><tr><td>Pengujian lapangan</td><td>Belum dilakukan</td></tr></tbody></table>
+<h2 id="5-2-rencana-pengujian">5.2 Rencana Pengujian</h2>
+<table><thead><tr><th>No</th><th>Pengujian</th><th>Alat ukur</th><th>Kriteria berhasil</th><th>Hasil</th></tr></thead><tbody><tr><td>1</td><td>Gerak naik dan turun</td><td>penggaris</td><td>mencapai atas dan bawah tanpa macet</td><td>—</td></tr><tr><td>2</td><td>Limit switch</td><td>multimeter</td><td>motor berhenti saat ditekan</td><td>—</td></tr><tr><td>3</td><td>Kalibrasi durasi</td><td>stopwatch</td><td>selisih &lt; 0,5 detik dari setelan</td><td>—</td></tr><tr><td>4</td><td>Debit pompa</td><td>gelas ukur</td><td>debit stabil, tidak ada gelembung</td><td>—</td></tr><tr><td>5</td><td>Uji beban bertahap</td><td>timbangan</td><td>rangka tidak bengkok, roda tidak mentok</td><td>—</td></tr><tr><td>6</td><td>Float switch</td><td>air</td><td>pompa mati saat air kritis</td><td>—</td></tr><tr><td>7</td><td>Uji jalan</td><td>—</td><td>mobil dapat berjalan dan menyemprot</td><td>—</td></tr></tbody></table>
+<h2 id="5-3-pembahasan">5.3 Pembahasan</h2>
+<p>Perancangan ini menunjukkan bahwa modul penyemprot dapat dibuat sebagai alat tambahan tanpa mengubah mobil RC. Penggunaan satu stepper dengan sabuk membuat mekanisme lebih sederhana dibanding dua motor terpisah, karena kedua carriage otomatis bergerak berlawanan arah.</p>
+<p>Kalibrasi berbasis waktu membuat pengguna tidak perlu memahami satuan step. Perubahan durasi dapat dilakukan langsung dari halaman web dan disimpan di memori ESP32, sehingga program tidak perlu di-upload ulang.</p>
+<p>Kendala utama yang masih dihadapi adalah <strong>ukuran mobil RC belum diukur secara pasti</strong>. Semua ukuran pada gambar CAD masih berupa estimasi. Selain itu, firmware belum dikompilasi dan diuji pada perangkat keras karena keterbatasan alat pengembangan.</p>
+<h2 id="5-4-kendala">5.4 Kendala</h2>
+<ol>
+<li>Ukuran asli mobil RC belum diukur.</li>
+<li>Firmware belum diuji pada alat sebenarnya.</li>
+<li>Render 3D dan file STL belum dibuat karena membutuhkan komputer dengan aplikasi OpenSCAD.</li>
+<li>Persentase level air belum tersedia; sensor yang dipakai baru berupa float switch.</li>
+</ol>
+<div class="pb"></div>
+<h1 id="bab-vi-penutup">BAB VI PENUTUP</h1>
+<h2 id="6-1-kesimpulan">6.1 Kesimpulan</h2>
+<ol>
+<li>Modul penyemprot tanaman untuk mobil RC telah dirancang secara mekanik, elektrik, dan perangkat lunak.</li>
+<li>Mekanisme dua carriage berlawanan arah dapat digerakkan dengan satu motor stepper melalui sabuk.</li>
+<li>Kalibrasi durasi naik, durasi turun, dan durasi pompa dapat dilakukan melalui halaman web dan tersimpan permanen di ESP32.</li>
+<li>Pengaman level air menggunakan float switch dapat mematikan pompa secara otomatis saat air hampir habis.</li>
+<li>Berdasarkan perhitungan, tangki 5 liter masih layak secara struktur, tetapi memerlukan pemasangan ke chassis logam dan pengujian beban bertahap.</li>
+</ol>
+<h2 id="6-2-saran">6.2 Saran</h2>
+<ol>
+<li>Lakukan pengukuran mobil RC sebelum memotong bahan.</li>
+<li>Uji alat dengan air terlebih dahulu sebelum menggunakan pestisida.</li>
+<li>Tambahkan sensor persentase level air (load cell atau sensor ultrasonik) agar sisa air dapat dipantau.</li>
+<li>Tambahkan tombol *emergency stop* yang memutus daya motor dan pompa.</li>
+<li>Dokumentasikan setiap pengujian dalam bentuk foto dan video.</li>
+</ol>
+<div class="pb"></div>
+<h1 id="daftar-pustaka">DAFTAR PUSTAKA</h1>
+<ol>
+<li>Espressif Systems. *ESP32 Series Datasheet*. https://www.espressif.com</li>
+<li>Arduino. *Arduino Language Reference*. https://www.arduino.cc/reference</li>
+<li>Toshiba. *TB6600 Stepper Motor Driver Datasheet*.</li>
+<li>Dokumentasi proyek LUXKY RC Spray Car. https://github.com/lukynwprjct/luxky-rc-spray-car</li>
+</ol>
+<div class="pb"></div>
+<h1 id="lampiran">LAMPIRAN</h1>
+<h2 id="lampiran-a-daftar-bahan-lengkap">Lampiran A — Daftar Bahan Lengkap</h2>
+<table><thead><tr><th>No</th><th>Nama komponen</th><th>Jml</th><th>Spesifikasi</th><th>Harga</th></tr></thead><tbody><tr><td>1</td><td>ESP32 DevKit</td><td>1</td><td>Type-C 30 pin</td><td style="text-align:right">Rp 80.000</td></tr><tr><td>2</td><td>Driver stepper</td><td>1</td><td>TB6600 4A</td><td style="text-align:right">Rp 120.000</td></tr><tr><td>3</td><td>Stepper motor</td><td>1</td><td>NEMA23 1.2Nm</td><td style="text-align:right">Rp 200.000</td></tr><tr><td>4</td><td>Sprocket driver</td><td>1</td><td>08B 15T</td><td style="text-align:right">Rp 100.000</td></tr><tr><td>5</td><td>Sprocket idler</td><td>1</td><td>08B 15T + bearing</td><td style="text-align:right">Rp 60.000</td></tr><tr><td>6</td><td>Roller chain</td><td>1</td><td>08B 1.5m</td><td style="text-align:right">Rp 150.000</td></tr><tr><td>7</td><td>Linear rail</td><td>2</td><td>MGN12 300mm</td><td style="text-align:right">Rp 200.000</td></tr><tr><td>8</td><td>Hollow</td><td>1</td><td>20x20x1.2mm 6m</td><td style="text-align:right">Rp 150.000</td></tr><tr><td>9</td><td>Plat</td><td>1</td><td>2-3mm 1x1m</td><td style="text-align:right">Rp 80.000</td></tr><tr><td>10</td><td>Tangki air</td><td>1</td><td>5L + fitting</td><td style="text-align:right">Rp 80.000</td></tr><tr><td>11</td><td>Pompa diaphragm</td><td>1</td><td>DC 12V 3L/min</td><td style="text-align:right">Rp 150.000</td></tr><tr><td>12</td><td>Filter air</td><td>1</td><td>inline 1/2</td><td style="text-align:right">Rp 50.000</td></tr><tr><td>13</td><td>Regulator + gauge</td><td>1</td><td>0-8 bar</td><td style="text-align:right">Rp 100.000</td></tr><tr><td>14</td><td>Solenoid valve</td><td>1</td><td>NC 12V 1/2</td><td style="text-align:right">Rp 120.000</td></tr><tr><td>15</td><td>Nozzle sprayer</td><td>2</td><td>adjustable mist</td><td style="text-align:right">Rp 80.000</td></tr><tr><td>16</td><td>Limit switch</td><td>2</td><td>micro NO</td><td style="text-align:right">Rp 40.000</td></tr><tr><td>17</td><td>Sensor jarak</td><td>1</td><td>JSN-SR04T waterproof</td><td style="text-align:right">Rp 80.000</td></tr><tr><td>18</td><td>Baterai</td><td>1</td><td>12V 5Ah</td><td style="text-align:right">Rp 250.000</td></tr><tr><td>19</td><td>Buck converter</td><td>1</td><td>12V-5V 3A</td><td style="text-align:right">Rp 40.000</td></tr><tr><td>20</td><td>Relay pompa</td><td>1</td><td>5V 1ch 10A</td><td style="text-align:right">Rp 30.000</td></tr><tr><td>21</td><td>Relay solenoid</td><td>1</td><td>5V 1ch 5A</td><td style="text-align:right">Rp 30.000</td></tr><tr><td>22</td><td>Fuse holder</td><td>1</td><td>10A + fuse</td><td style="text-align:right">Rp 30.000</td></tr><tr><td>23</td><td>Emergency stop</td><td>1</td><td>NC tombol</td><td style="text-align:right">Rp 40.000</td></tr><tr><td>24</td><td>Terminal block</td><td>1</td><td>12 way</td><td style="text-align:right">Rp 30.000</td></tr><tr><td>25</td><td>Kabel + konektor</td><td>1</td><td>AWG18/22 set</td><td style="text-align:right">Rp 150.000</td></tr><tr><td>26</td><td>Selang + fitting</td><td>1</td><td>1/2 inci 3m</td><td style="text-align:right">Rp 100.000</td></tr><tr><td>27</td><td>Bracket + baut</td><td>1</td><td>M5/M6 set</td><td style="text-align:right">Rp 100.000</td></tr><tr><td>28</td><td>Bearing flange</td><td>2</td><td>8mm</td><td style="text-align:right">Rp 60.000</td></tr><tr><td>29</td><td>Float switch</td><td>2</td><td>NC PP mini</td><td style="text-align:right">Rp 30.000</td></tr><tr><td>30</td><td>LED 5mm</td><td>2</td><td>kuning + merah</td><td style="text-align:right">Rp 3.000</td></tr><tr><td>31</td><td>Resistor</td><td>2</td><td>220 ohm 1/4W</td><td style="text-align:right">Rp 2.000</td></tr><tr><td>32</td><td>Buzzer</td><td>1</td><td>aktif 5V</td><td style="text-align:right">Rp 8.000</td></tr><tr><td colspan="4" style="text-align:right"><strong>Total</strong></td><td style="text-align:right"><strong>Rp 2.743.000</strong></td></tr></tbody></table>
+<h2 id="lampiran-b-berkas-proyek">Lampiran B — Berkas Proyek</h2>
+<ol>
+<li>Kode sumber firmware: <code>09-ESP32-FIRMWARE/spraybot.ino</code></li>
+<li>Halaman web: <code>09-ESP32-FIRMWARE/web_ui.h</code></li>
+<li>CAD parametrik: <code>05-CAD-SOURCE/luxky_spray_car.scad</code></li>
+<li>Gambar teknik: <code>04-GAMBAR-TEKNIK/</code></li>
+<li>Daftar bahan: <code>07-BILL-OF-MATERIALS/bom.csv</code></li>
+<li>Analisis kelayakan: <code>08-DOKUMENTASI/feasibility.md</code></li>
+<li>Dokumentasi perakitan: <code>08-DOKUMENTASI/assembly.md</code></li>
+<li>Repositori daring: https://github.com/lukynwprjct/luxky-rc-spray-car</li>
+</ol>
+</div>
+</body>
+</html>

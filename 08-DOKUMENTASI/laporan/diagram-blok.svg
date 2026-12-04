@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760" font-family="DejaVu Sans, Arial, sans-serif">
+<rect width="1200" height="760" fill="#eef2f6"/>
+<text x="40" y="24" font-size="13" fill="#64748b">Diagram blok — LUXKY RC Spray Car</text>
+<path d="M 240,79.0 L 285.0,79.0 L 285.0,79.0 L 330,79.0" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="6 5"/>
+<rect x="267.2" y="68.0" width="35.6" height="20" rx="4" fill="#eef2f6"/>
+<text x="285.0" y="82.0" font-size="11" fill="#475569" text-anchor="middle">WiFi</text>
+<path d="M 240,249.0 L 270.0,249.0 L 270.0,249.0 L 300,249.0" fill="none" stroke="#94a3b8" stroke-width="2"/>
+<path d="M 450,249.0 L 480.0,249.0 L 480.0,249.0 L 510,249.0" fill="none" stroke="#94a3b8" stroke-width="2"/>
+<rect x="465.4" y="238.0" width="29.2" height="20" rx="4" fill="#eef2f6"/>
+<text x="480.0" y="252.0" font-size="11" fill="#475569" text-anchor="middle">12V</text>
+<path d="M 585.0,210 L 520.0,210 L 520.0,118 L 455.0,118" fill="none" stroke="#94a3b8" stroke-width="2"/>
+<rect x="508.6" y="153.0" width="22.8" height="20" rx="4" fill="#eef2f6"/>
+<text x="520.0" y="167.0" font-size="11" fill="#475569" text-anchor="middle">5V</text>
+<path d="M 455.0,118 L 455.0,118 L 455.0,350 L 455.0,350" fill="none" stroke="#94a3b8" stroke-width="2"/>
+<rect x="424.4" y="223.0" width="61.2" height="20" rx="4" fill="#eef2f6"/>
+<text x="455.0" y="237.0" font-size="11" fill="#475569" text-anchor="middle">STEP/DIR</text>
+<path d="M 580,389.0 L 610.0,389.0 L 610.0,389.0 L 640,389.0" fill="none" stroke="#94a3b8" stroke-width="2"/>
+<rect x="582.6" y="378.0" width="54.8" height="20" rx="4" fill="#eef2f6"/>
+<text x="610.0" y="392.0" font-size="11" fill="#475569" text-anchor="middle">4 kabel</text>
+<path d="M 860,389.0 L 890.0,389.0 L 890.0,389.0 L 920,389.0" fill="none" stroke="#94a3b8" stroke-width="2"/>
+<rect x="869.0" y="378.0" width="42.0" height="20" rx="4" fill="#eef2f6"/>
+<text x="890.0" y="392.0" font-size="11" fill="#475569" text-anchor="middle">putar</text>
+<path d="M 455.0,118 L 442.5,118 L 442.5,500 L 430.0,500" fill="none" stroke="#94a3b8" stroke-width="2"/>
+<rect x="418.3" y="298.0" width="48.4" height="20" rx="4" fill="#eef2f6"/>
+<text x="442.5" y="312.0" font-size="11" fill="#475569" text-anchor="middle">GPIO13</text>
+<path d="M 530,539.0 L 560.0,539.0 L 560.0,539.0 L 590,539.0" fill="none" stroke="#94a3b8" stroke-width="2"/>
+<rect x="545.4" y="528.0" width="29.2" height="20" rx="4" fill="#eef2f6"/>
+<text x="560.0" y="542.0" font-size="11" fill="#475569" text-anchor="middle">12V</text>
+<path d="M 790,539.0 L 820.0,539.0 L 820.0,539.0 L 850,539.0" fill="none" stroke="#94a3b8" stroke-width="2"/>
+<rect x="795.8" y="528.0" width="48.4" height="20" rx="4" fill="#eef2f6"/>
+<text x="820.0" y="542.0" font-size="11" fill="#475569" text-anchor="middle">selang</text>
+<path d="M 750.0,650 L 602.5,650 L 602.5,118 L 455.0,118" fill="none" stroke="#94a3b8" stroke-width="2"/>
+<rect x="578.3" y="373.0" width="48.4" height="20" rx="4" fill="#eef2f6"/>
+<text x="602.5" y="387.0" font-size="11" fill="#475569" text-anchor="middle">GPIO18</text>
+<path d="M 1035.0,650 L 745.0,650 L 745.0,118 L 455.0,118" fill="none" stroke="#94a3b8" stroke-width="2"/>
+<rect x="711.2" y="373.0" width="67.6" height="20" rx="4" fill="#eef2f6"/>
+<text x="745.0" y="387.0" font-size="11" fill="#475569" text-anchor="middle">GPIO32/33</text>
+<rect x="40" y="40" width="200" height="78" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="2"/>
+<rect x="40" y="40" width="6" height="78" rx="3" fill="#2563eb"/>
+<text x="140" y="77.0" font-size="15" font-weight="bold" fill="#0f172a" text-anchor="middle">HP / Laptop</text>
+<text x="140" y="95.0" font-size="11" fill="#64748b" text-anchor="middle">browser</text>
+<rect x="330" y="40" width="250" height="78" rx="10" fill="#ffffff" stroke="#0f766e" stroke-width="2"/>
+<rect x="330" y="40" width="6" height="78" rx="3" fill="#0f766e"/>
+<text x="455" y="77.0" font-size="15" font-weight="bold" fill="#0f172a" text-anchor="middle">ESP32</text>
+<text x="455" y="95.0" font-size="11" fill="#64748b" text-anchor="middle">web server + kontrol</text>
+<rect x="40" y="210" width="200" height="78" rx="10" fill="#ffffff" stroke="#b45309" stroke-width="2"/>
+<rect x="40" y="210" width="6" height="78" rx="3" fill="#b45309"/>
+<text x="140" y="247.0" font-size="15" font-weight="bold" fill="#0f172a" text-anchor="middle">Baterai 12V SLA</text>
+<text x="140" y="265.0" font-size="11" fill="#64748b" text-anchor="middle">5 Ah</text>
+<rect x="300" y="210" width="150" height="78" rx="10" fill="#ffffff" stroke="#b45309" stroke-width="2"/>
+<rect x="300" y="210" width="6" height="78" rx="3" fill="#b45309"/>
+<text x="375" y="247.0" font-size="15" font-weight="bold" fill="#0f172a" text-anchor="middle">Fuse 10A</text>
+<text x="375" y="265.0" font-size="11" fill="#64748b" text-anchor="middle">proteksi</text>
+<rect x="510" y="210" width="150" height="78" rx="10" fill="#ffffff" stroke="#b45309" stroke-width="2"/>
+<rect x="510" y="210" width="6" height="78" rx="3" fill="#b45309"/>
+<text x="585" y="247.0" font-size="15" font-weight="bold" fill="#0f172a" text-anchor="middle">Buck 12V-5V</text>
+<text x="585" y="265.0" font-size="11" fill="#64748b" text-anchor="middle">3 A</text>
+<rect x="330" y="350" width="250" height="78" rx="10" fill="#ffffff" stroke="#4f46e5" stroke-width="2"/>
+<rect x="330" y="350" width="6" height="78" rx="3" fill="#4f46e5"/>
+<text x="455" y="387.0" font-size="15" font-weight="bold" fill="#0f172a" text-anchor="middle">TB6600</text>
+<text x="455" y="405.0" font-size="11" fill="#64748b" text-anchor="middle">driver stepper</text>
+<rect x="640" y="350" width="220" height="78" rx="10" fill="#ffffff" stroke="#4f46e5" stroke-width="2"/>
+<rect x="640" y="350" width="6" height="78" rx="3" fill="#4f46e5"/>
+<text x="750" y="387.0" font-size="15" font-weight="bold" fill="#0f172a" text-anchor="middle">Stepper NEMA</text>
+<text x="750" y="405.0" font-size="11" fill="#64748b" text-anchor="middle">penggerak belt</text>
+<rect x="920" y="350" width="230" height="78" rx="10" fill="#ffffff" stroke="#4f46e5" stroke-width="2"/>
+<rect x="920" y="350" width="6" height="78" rx="3" fill="#4f46e5"/>
+<text x="1035" y="387.0" font-size="15" font-weight="bold" fill="#0f172a" text-anchor="middle">Belt + 2 Carriage</text>
+<text x="1035" y="405.0" font-size="11" fill="#64748b" text-anchor="middle">nozzle naik/turun</text>
+<rect x="330" y="500" width="200" height="78" rx="10" fill="#ffffff" stroke="#0891b2" stroke-width="2"/>
+<rect x="330" y="500" width="6" height="78" rx="3" fill="#0891b2"/>
+<text x="430" y="537.0" font-size="15" font-weight="bold" fill="#0f172a" text-anchor="middle">Relay pompa</text>
+<text x="430" y="555.0" font-size="11" fill="#64748b" text-anchor="middle">12V</text>
+<rect x="590" y="500" width="200" height="78" rx="10" fill="#ffffff" stroke="#0891b2" stroke-width="2"/>
+<rect x="590" y="500" width="6" height="78" rx="3" fill="#0891b2"/>
+<text x="690" y="537.0" font-size="15" font-weight="bold" fill="#0f172a" text-anchor="middle">Pompa diaphragm</text>
+<text x="690" y="555.0" font-size="11" fill="#64748b" text-anchor="middle">12V 3 L/min</text>
+<rect x="850" y="500" width="300" height="78" rx="10" fill="#ffffff" stroke="#0891b2" stroke-width="2"/>
+<rect x="850" y="500" width="6" height="78" rx="3" fill="#0891b2"/>
+<text x="1000" y="537.0" font-size="15" font-weight="bold" fill="#0f172a" text-anchor="middle">Solenoid + Nozzle</text>
+<text x="1000" y="555.0" font-size="11" fill="#64748b" text-anchor="middle">2 kepala semprot</text>
+<rect x="640" y="650" width="220" height="78" rx="10" fill="#ffffff" stroke="#16a34a" stroke-width="2"/>
+<rect x="640" y="650" width="6" height="78" rx="3" fill="#16a34a"/>
+<text x="750" y="687.0" font-size="15" font-weight="bold" fill="#0f172a" text-anchor="middle">Float switch</text>
+<text x="750" y="705.0" font-size="11" fill="#64748b" text-anchor="middle">cut-off level air</text>
+<rect x="920" y="650" width="230" height="78" rx="10" fill="#ffffff" stroke="#16a34a" stroke-width="2"/>
+<rect x="920" y="650" width="6" height="78" rx="3" fill="#16a34a"/>
+<text x="1035" y="687.0" font-size="15" font-weight="bold" fill="#0f172a" text-anchor="middle">Limit switch x2</text>
+<text x="1035" y="705.0" font-size="11" fill="#64748b" text-anchor="middle">batas atas / bawah</text>
+<text x="40" y="744" font-size="11" fill="#64748b">Garis putus-putus = WiFi. Garis penuh = kabel/daya/sinyal.</text>
+</svg>
