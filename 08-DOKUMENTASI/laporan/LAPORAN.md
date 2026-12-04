@@ -153,7 +153,7 @@ Limit switch adalah tombol mikro yang ditekan oleh bagian mekanik yang bergerak.
 
 ## 3.1 Gambaran Umum Sistem
 
-![Diagram blok sistem](diagram-blok.svg)
+![Diagram blok sistem](diagram-blok.png)
 
 Sistem terdiri dari tiga bagian:
 
@@ -177,13 +177,13 @@ Sistem terdiri dari tiga bagian:
 
 ## 3.3 Perancangan Mekanik
 
-![Tampak atas rangka](../../04-GAMBAR-TEKNIK/frame_top.svg)
+![Tampak atas rangka](../../04-GAMBAR-TEKNIK/frame_top.png)
 
-![Tampak samping rangka](../../04-GAMBAR-TEKNIK/frame_side.svg)
+![Tampak samping rangka](../../04-GAMBAR-TEKNIK/frame_side.png)
 
-![Detail pilar](../../04-GAMBAR-TEKNIK/tower_detail.svg)
+![Detail mekanisme: belt + 2 carriage](../../04-GAMBAR-TEKNIK/mechanism.png)
 
-![Exploded view](../../04-GAMBAR-TEKNIK/exploded.svg)
+![Exploded view](../../04-GAMBAR-TEKNIK/exploded.png)
 
 Prinsip kerja mekanisme:
 
@@ -390,7 +390,7 @@ Fuse utama 10 A. Baterai 12 V 5 Ah cukup untuk pemakaian campuran sekitar 50–6
 | Bagian | Status |
 |---|---|
 | Perancangan mekanik (CAD) | Selesai, masih memakai ukuran estimasi |
-| Gambar teknik | Selesai (4 gambar SVG) |
+| Gambar teknik | Selesai (4 gambar PNG + SVG) |
 | Analisis kelayakan | Selesai |
 | Daftar bahan dan anggaran | Selesai |
 | Diagram wiring | Selesai |

@@ -2,6 +2,8 @@
 """Diagram blok sistem -> diagram-blok.svg"""
 
 import os
+import shutil
+import subprocess
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "diagram-blok.svg")
 
@@ -91,7 +93,13 @@ def main():
 
     with open(OUT, "w", encoding="utf-8") as f:
         f.write("\n".join(p))
-    print("OK ->", OUT)
+    print("SVG ->", OUT)
+    png = OUT[:-4] + ".png"
+    if shutil.which("rsvg-convert"):
+        subprocess.run(["rsvg-convert", "-w", "1600", OUT, "-o", png], check=True)
+        print("PNG ->", png)
+    else:
+        print("(rsvg-convert tidak ada, PNG dilewati)")
 
 
 if __name__ == "__main__":

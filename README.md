@@ -37,7 +37,7 @@ LUXKY-RC-SPRAY-CAR/
 ├── 05-CAD-SOURCE/         luxky_spray_car.scad (parametrik)
 ├── 06-WIRING-DIAGRAM/     wiring.md
 ├── 07-BILL-OF-MATERIALS/  bom.csv + bom.md + bom-komponen.png
-├── 08-DOKUMENTASI/        feasibility.md, assembly.md, laporan/ (laporan sekolah)
+├── 08-DOKUMENTASI/        feasibility.md, assembly.md, laporan/ (PDF laporan sekolah)
 └── 09-ESP32-FIRMWARE/     firmware (next)
 ```
 
@@ -52,7 +52,7 @@ LUXKY-RC-SPRAY-CAR/
 cd 04-GAMBAR-TEKNIK
 python3 generate_svg.py
 ```
-Menghasilkan `frame_top.svg`, `frame_side.svg`, `tower_detail.svg`, `exploded.svg`.
+Menghasilkan `frame_top`, `frame_side`, `mechanism`, `exploded` dalam format `.svg` dan `.png`.
 
 ## Keamanan (repo public)
 - Password hotspot default di firmware: `spraybot123`. **Ganti sebelum dipakai di lapangan.**

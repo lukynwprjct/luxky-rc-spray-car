@@ -14,6 +14,8 @@ import os
 import re
 import csv
 import html
+import base64
+import mimetypes
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "LAPORAN.md")
@@ -190,7 +192,8 @@ def parse(md):
             close_list()
             alt, src = mimg.group(1), mimg.group(2)
             cap = f"<figcaption>{inline(alt)}</figcaption>" if alt else ""
-            out.append(f'<figure><img src="{html.escape(src)}" alt="{html.escape(alt)}">{cap}</figure>')
+            cls = "wide" if "katalog" in alt.lower() else ""
+            out.append(f'<figure class="{cls}"><img src="{html.escape(src)}" alt="{html.escape(alt)}">{cap}</figure>')
             i += 1
             continue
 
@@ -302,9 +305,9 @@ table { width:100%; border-collapse: collapse; margin: 8pt 0 12pt; font-size: 10
 th, td { border: 1px solid #333; padding: 4pt 6pt; vertical-align: top; }
 th { background: #f0f2f5; font-weight: bold; text-align: left; }
 tr { page-break-inside: avoid; }
-img { display:block; max-width:100%; max-height: 140mm; margin: 4pt auto 2pt; page-break-inside: avoid; }
+img { display:block; max-width:100%; max-height: 108mm; margin: 4pt auto 2pt; page-break-inside: avoid; }
 figure { margin: 10pt 0 14pt; text-align:center; page-break-inside: avoid; }
-img[src*="bom-komponen"] { max-height: 215mm; }
+figure.wide img { max-height: 212mm; }
 figcaption { font-size:10pt; color:#444; font-style:italic; margin-top:2pt; }
 pre { background:#f6f7f9; border:1px solid #ccd; padding:8pt; font-size:9.5pt;
       white-space:pre-wrap; font-family: "DejaVu Sans Mono", monospace; page-break-inside: avoid; }
@@ -312,20 +315,21 @@ code { font-family: "DejaVu Sans Mono", monospace; font-size: 10pt; background:#
 a { color:#0b4f9c; text-decoration:none; }
 hr { border:0; border-top:1px solid #999; margin: 12pt 0; }
 .pb { page-break-after: always; height:0; }
-.toc ul { list-style:none; padding-left:0; }
-.toc li { margin: 3pt 0; }
-.toc li.lvl1 { font-weight:bold; margin-top:8pt; }
+.toc ul { list-style:none; padding-left:0; font-size:10.5pt; }
+.toc li { margin: 0.6pt 0; }
+.toc li.lvl1 { font-weight:bold; margin-top:3.5pt; }
 .toc li.lvl2 { padding-left: 18pt; font-weight:normal; }
 .toc a { color:#111; }
+.toc a::after { content: " " leader('.') " " target-counter(attr(href), page); }
 .cover { text-align:center; page-break-after: always; }
-.cover .sp { height: 30mm; }
+.cover .sp { height: 42mm; }
 .cover .kicker { font-size:12pt; letter-spacing:2px; text-transform:uppercase; }
 .cover h1.ct { border:0; font-size:22pt; text-transform:uppercase; page-break-before:avoid;
                margin: 6mm 0 3mm; line-height:1.25; }
 .cover .sub { font-size:13pt; color:#222; margin-bottom: 18mm; }
 .cover .logo { width:38mm; height:38mm; border:2px dashed #bbb; border-radius:50%;
                margin: 0 auto 10mm; display:flex; align-items:center; justify-content:center;
-               font-size:9pt; color:#888; }
+               font-size:9pt; color:#888; flex-direction:column; gap:2px; }
 .cover .ident { width: 75%; margin: 0 auto; text-align:left; font-size:12pt; }
 .cover .ident div { display:flex; }
 .cover .ident span.k { width: 40mm; }
@@ -335,7 +339,11 @@ hr { border:0; border-top:1px solid #999; margin: 12pt 0; }
 @media print {
   body { background:#fff; }
   .sheet { box-shadow:none; margin:0; max-width:none; padding:0; }
-  @page { size: A4; margin: 20mm 18mm 18mm 25mm; }
+  @page {
+    size: A4; margin: 20mm 18mm 18mm 25mm;
+    @bottom-center { content: counter(page); font-family: "Times New Roman", serif; font-size: 10pt; color: #444; }
+  }
+  @page:first { @bottom-center { content: none; } }
 }
 """
 
@@ -354,7 +362,7 @@ def cover(meta):
 <section class="cover">
   <div class="sp"></div>
   <div class="kicker">Laporan Proyek</div>
-  <div class="logo">LOGO<br>SEKOLAH</div>
+  <div class="logo"><span>LOGO</span><span>SEKOLAH</span></div>
   <h1 class="ct">{judul}</h1>
   <div class="sub">{sub}</div>
   <div class="ident">
@@ -367,6 +375,36 @@ def cover(meta):
   <div class="year">{tahun}</div>
 </section>
 """
+
+
+def embed_images(doc):
+    """Tanam gambar sebagai data URI supaya HTML tetap jalan walau dipindah."""
+    def repl(m):
+        src = m.group(1)
+        if src.startswith("data:") or src.startswith("http"):
+            return m.group(0)
+        path = os.path.normpath(os.path.join(HERE, src))
+        if not os.path.exists(path):
+            print("  gambar tidak ditemukan:", path)
+            return m.group(0)
+        mime = mimetypes.guess_type(path)[0] or "image/png"
+        with open(path, "rb") as f:
+            b64 = base64.b64encode(f.read()).decode("ascii")
+        return f'src="data:{mime};base64,{b64}"'
+    return re.sub(r'src="([^"]+)"', repl, doc)
+
+
+def make_pdf(html_path, pdf_path):
+    try:
+        from weasyprint import HTML
+    except Exception:
+        print("PDF dilewati (weasyprint tidak terpasang)")
+        return
+    try:
+        HTML(filename=html_path).write_pdf(pdf_path)
+        print("PDF ->", pdf_path)
+    except Exception as e:
+        print("PDF gagal:", e)
 
 
 def main():
@@ -393,9 +431,11 @@ def main():
 </body>
 </html>
 """
+    doc = embed_images(doc)
     with open(OUT, "w", encoding="utf-8") as f:
         f.write(doc)
-    print("OK ->", OUT, f"({len(doc)} karakter, {len(toc)} entri daftar isi)")
+    print("OK ->", OUT, f"({len(doc)//1024} KB, {len(toc)} entri daftar isi)")
+    make_pdf(OUT, OUT[:-5] + ".pdf")
 
 
 if __name__ == "__main__":

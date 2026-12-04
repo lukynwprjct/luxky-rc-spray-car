@@ -1,344 +1,419 @@
 #!/usr/bin/env python3
 """
-Generator gambar teknik SVG — LUXKY RC Spray Car.
-Tanpa dependency. Jalankan: python3 generate_svg.py
+generate_svg.py — gambar teknik LUXKY RC Spray Car.
 
-SEMUA UKURAN = ESTIMASI. Ganti PARAM di bawah setelah mobil diukur.
+Menghasilkan 4 SVG lalu mengubahnya menjadi PNG (butuh rsvg-convert).
+Semua ukuran = ESTIMASI. Ganti PARAM setelah mobil diukur.
+
+Jalankan:  python3 generate_svg.py
 """
+
+import math
 import os
+import shutil
+import subprocess
 
 OUT = os.path.dirname(os.path.abspath(__file__))
 
-# ---------------- PARAMETER (ESTIMASI) ----------------
+# ---------------- PARAMETER (ESTIMASI, mm) ----------------
 P = dict(
     car_len=1150, car_w=680, chassis_z=250,
     frame_w=420, frame_len=520, tube=20, plate=3,
     tower_h=1600, travel=1200, gap=90, pillar=40,
-    tank_l=200, tank_w=150, tank_h=200, tank_y=90,
+    tank_l=200, tank_w=150, tank_h=200,
     pump_d=90, carriage_w=110, carriage_d=70, carriage_h=45,
 )
 
-FONT = "font-family='monospace' font-size='16'"
 INK = "#111827"
-DIM = "#dc2626"
 MUT = "#6b7280"
+DIM = "#dc2626"
 ACC = "#2563eb"
+GRN = "#16a34a"
+ORG = "#d97706"
+BROWN = "#b45309"
+PANEL = "#f8fafc"
+PANEL_LINE = "#cbd5e1"
+FONT = "DejaVu Sans, Arial, sans-serif"
 
 
 def esc(s):
     return str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
-def text(x, y, s, size=16, fill=INK, anchor="start", weight="normal"):
-    return (f"<text x='{x}' y='{y}' font-family='monospace' font-size='{size}' "
-            f"fill='{fill}' text-anchor='{anchor}' font-weight='{weight}'>{esc(s)}</text>")
+def text(x, y, s, size=15, fill=INK, anchor="start", weight="normal", rotate=None):
+    tr = f" transform='rotate({rotate} {x} {y})'" if rotate is not None else ""
+    return (f"<text x='{x:.1f}' y='{y:.1f}' font-family='{FONT}' font-size='{size}' "
+            f"fill='{fill}' text-anchor='{anchor}' font-weight='{weight}'{tr}>{esc(s)}</text>")
 
 
-def rect(x, y, w, h, fill="none", stroke=INK, sw=2, dash=None, op=1):
+def rect(x, y, w, h, fill="none", stroke=INK, sw=2, dash=None, op=1, rx=0):
     d = f" stroke-dasharray='{dash}'" if dash else ""
-    return (f"<rect x='{x}' y='{y}' width='{w}' height='{h}' fill='{fill}' "
-            f"stroke='{stroke}' stroke-width='{sw}' opacity='{op}'{d}/>")
+    return (f"<rect x='{x:.1f}' y='{y:.1f}' width='{w:.1f}' height='{h:.1f}' rx='{rx}' "
+            f"fill='{fill}' stroke='{stroke}' stroke-width='{sw}' opacity='{op}'{d}/>")
 
 
 def line(x1, y1, x2, y2, stroke=INK, sw=2, dash=None):
     d = f" stroke-dasharray='{dash}'" if dash else ""
-    return (f"<line x1='{x1}' y1='{y1}' x2='{x2}' y2='{y2}' stroke='{stroke}' "
-            f"stroke-width='{sw}'{d}/>")
+    return (f"<line x1='{x1:.1f}' y1='{y1:.1f}' x2='{x2:.1f}' y2='{y2:.1f}' "
+            f"stroke='{stroke}' stroke-width='{sw}'{d}/>")
 
 
 def circle(cx, cy, r, fill="none", stroke=INK, sw=2):
-    return (f"<circle cx='{cx}' cy='{cy}' r='{r}' fill='{fill}' "
+    return (f"<circle cx='{cx:.1f}' cy='{cy:.1f}' r='{r:.1f}' fill='{fill}' "
             f"stroke='{stroke}' stroke-width='{sw}'/>")
 
 
-def arrow(x, y, ang):
-    # panah kecil, ang derajat
-    import math
-    a = math.radians(ang)
-    L = 9
-    x1 = x - L * math.cos(a - 0.35)
-    y1 = y - L * math.sin(a - 0.35)
-    x2 = x - L * math.cos(a + 0.35)
-    y2 = y - L * math.sin(a + 0.35)
-    return f"<polygon points='{x},{y} {x1},{y1} {x2},{y2}' fill='{DIM}'/>"
+def poly(points, fill=INK, stroke="none", sw=1):
+    pts = " ".join(f"{x:.1f},{y:.1f}" for x, y in points)
+    return f"<polygon points='{pts}' fill='{fill}' stroke='{stroke}' stroke-width='{sw}'/>"
 
 
-def dim_h(x1, x2, y, label, off=0):
-    """dimensi horizontal di atas objek"""
-    return (line(x1, y, x2, y, DIM, 1.2) + arrow(x1, y, 180) + arrow(x2, y, 0) +
-            line(x1, y - 6, x1, y + 6, DIM, 1) + line(x2, y - 6, x2, y + 6, DIM, 1) +
-            text((x1 + x2) / 2, y - 8 + off, label, 15, DIM, "middle"))
+def arrow_head(x, y, ang_deg, color=DIM, size=10):
+    a = math.radians(ang_deg)
+    p1 = (x - size * math.cos(a - 0.34), y - size * math.sin(a - 0.34))
+    p2 = (x - size * math.cos(a + 0.34), y - size * math.sin(a + 0.34))
+    return poly([(x, y), p1, p2], color)
 
 
-def dim_v(x, y1, y2, label, side=1):
-    """dimensi vertikal, label diputar"""
+def dim_h(x1, x2, y, label, size=14):
+    """dimensi horizontal, label di atas garis"""
+    mid = (x1 + x2) / 2
+    return (line(x1, y, x2, y, DIM, 1.2) +
+            arrow_head(x1, y, 180) + arrow_head(x2, y, 0) +
+            line(x1, y - 7, x1, y + 7, DIM, 1) + line(x2, y - 7, x2, y + 7, DIM, 1) +
+            rect(mid - len(label) * 4 - 6, y - 25, len(label) * 8 + 12, 19, "#ffffff", "none", 0, rx=3) +
+            text(mid, y - 10, label, size, DIM, "middle"))
+
+
+def dim_v(x, y1, y2, label, size=14):
+    """dimensi vertikal, label diputar 90 derajat"""
     mid = (y1 + y2) / 2
-    return (line(x, y1, x, y2, DIM, 1.2) + arrow(x, y1, 90) + arrow(x, y2, -90) +
-            line(x - 6, y1, x + 6, y1, DIM, 1) + line(x - 6, y2, x + 6, y2, DIM, 1) +
-            f"<text x='{x - 8}' y='{mid}' font-family='monospace' font-size='15' "
-            f"fill='{DIM}' text-anchor='middle' "
-            f"transform='rotate(-90 {x - 8} {mid})'>{esc(label)}</text>")
+    return (line(x, y1, x, y2, DIM, 1.2) +
+            arrow_head(x, y1, 90) + arrow_head(x, y2, -90) +
+            line(x - 7, y1, x + 7, y1, DIM, 1) + line(x - 7, y2, x + 7, y2, DIM, 1) +
+            text(x - 8, mid, label, size, DIM, "middle", rotate=-90))
 
 
-def title_block(w, h, title, sub=""):
-    return (rect(20, h - 90, w - 40, 70, "none", INK, 2) +
-            text(35, h - 60, title, 20, INK, "start", "bold") +
-            text(35, h - 36, sub, 14, MUT) +
-            text(w - 35, h - 36, "LUXKY RC SPRAY CAR", 14, MUT, "end"))
+def header(b, title, sub):
+    b.append(text(50, 46, title, 23, INK, "start", "bold"))
+    b.append(text(50, 72, sub, 13, MUT))
+
+
+def title_block(b, w, h, title, sub):
+    y = h - 92
+    b.append(rect(30, y, w - 60, 62, "#ffffff", INK, 1.6, rx=4))
+    b.append(text(48, y + 30, title, 17, INK, "start", "bold"))
+    b.append(text(48, y + 50, sub, 12, MUT))
+    b.append(text(w - 48, y + 50, "LUXKY RC SPRAY CAR", 12, MUT, "end"))
+
+
+def panel(b, x, y, w, h, title, rows, note=None):
+    b.append(rect(x, y, w, h, PANEL, PANEL_LINE, 1.4, rx=10))
+    b.append(text(x + 18, y + 28, title, 14, INK, "start", "bold"))
+    b.append(line(x + 18, y + 40, x + w - 18, y + 40, PANEL_LINE, 1))
+    ty = y + 64
+    for r in rows:
+        if not r[:1].isdigit():
+            b.append(circle(x + 26, ty - 5, 3, ACC))
+            b.append(text(x + 38, ty, r, 12.5, "#334155"))
+        else:
+            b.append(text(x + 22, ty, r, 12.5, "#334155"))
+        ty += 24
+    if note:
+        b.append(text(x + 18, y + h - 18, note, 11.5, MUT))
 
 
 def svg(w, h, body):
     return (f"<svg xmlns='http://www.w3.org/2000/svg' width='{w}' height='{h}' "
             f"viewBox='0 0 {w} {h}'>"
             f"<rect width='{w}' height='{h}' fill='#ffffff'/>"
-            + body + "</svg>")
+            + "".join(body) + "</svg>")
 
 
 def save(name, content):
     path = os.path.join(OUT, name)
     with open(path, "w", encoding="utf-8") as f:
         f.write(content)
-    print("OK", path)
+    print("SVG ", name)
+    png = path[:-4] + ".png"
+    if shutil.which("rsvg-convert"):
+        subprocess.run(["rsvg-convert", "-w", "1600", path, "-o", png], check=True)
+        print("PNG ", os.path.basename(png))
+    else:
+        print("     (rsvg-convert tidak ada, PNG dilewati)")
 
 
 # ============================================================
-# 1. TAMPANG ATAS RANGKA
+# 1. TAMPANG ATAS
 # ============================================================
 def frame_top():
-    W, H = 1000, 760
-    ox, oy = 120, 110          # origin gambar
-    fw, fl = P["frame_w"], P["frame_len"]
-    s = 0.75                   # skala tampilan
+    W, H = 1200, 850
+    s = 0.50
+    cx, cy = 430, 430
+
+    fw, fl = P["frame_w"] * s, P["frame_len"] * s
+    car_w, car_l = P["car_w"] * s, P["car_len"] * s
+
+    fx, fy = cx - fw / 2, cy - fl / 2
+    kx, ky = cx - car_w / 2, cy - car_l / 2
 
     b = []
-    b.append(text(40, 50, "TAMPANG ATAS — RANGKA MODULAR", 24, INK, "start", "bold"))
-    b.append(text(40, 78, "skala tampilan 0.75 · satuan mm · ESTIMASI", 14, MUT))
+    header(b, "TAMPANG ATAS — RANGKA MODULAR",
+           "skala tampilan 0,50 · satuan mm · semua ukuran ESTIMASI")
 
-    # body mobil (garis putus)
-    cw, cl = P["car_w"] * s, P["car_len"] * s
-    b.append(rect(ox + fw * s / 2 - cw / 2, oy + fl * s / 2 - cl / 2, cw, cl,
-                  "none", MUT, 1.5, "10 6"))
-    b.append(text(ox + fw * s / 2 - cw / 2 + 8, oy + fl * s / 2 - cl / 2 + 20,
-                  "BODI MOBIL (tidak diubah)", 13, MUT))
+    # bodi mobil (konteks, tidak diubah)
+    b.append(rect(kx, ky, car_w, car_l, "none", MUT, 1.4, "9 6", rx=18))
+    b.append(text(kx + 10, ky + 22, "BODI MOBIL (tidak diubah)", 12, MUT))
 
     # rangka
-    b.append(rect(ox, oy, fw * s, fl * s, "none", INK, 3))
-    # rail kiri kanan
+    b.append(rect(fx, fy, fw, fl, "#ffffff", INK, 2.6, rx=3))
+
     t = P["tube"] * s
-    b.append(rect(ox, oy, t, fl * s, "#e5e7eb", INK, 1.5))
-    b.append(rect(ox + fw * s - t, oy, t, fl * s, "#e5e7eb", INK, 1.5))
-    # cross member
-    for fy in [0, 1 / 3, 2 / 3, 1]:
-        y = oy + fl * s * fy
-        b.append(rect(ox, y - t / 2, fw * s, t, "#f3f4f6", INK, 1))
-
-    # tangki
-    tx = ox + (fw / 2 - P["tank_l"] / 2) * s
-    ty = oy + (fl / 2 + P["tank_y"] - P["tank_w"] / 2) * s
-    b.append(rect(tx, ty, P["tank_l"] * s, P["tank_w"] * s, "#dbeafe", ACC, 2))
-    b.append(text(tx + P["tank_l"] * s / 2, ty + P["tank_w"] * s / 2,
-                  "TANGKI 5L", 14, ACC, "middle"))
-
-    # pompa
-    px = ox + (fw - 90 - P["pump_d"] / 2) * s
-    py = oy + (P["pump_d"] / 2 + 30) * s
-    b.append(circle(px, py, P["pump_d"] * s / 2, "#fef3c7", "#d97706", 2))
-    b.append(text(px, py + 5, "PUMP", 13, "#d97706", "middle"))
+    b.append(rect(fx, fy, t, fl, "#e5e7eb", INK, 1.2))
+    b.append(rect(fx + fw - t, fy, t, fl, "#e5e7eb", INK, 1.2))
+    for k in (0, 1 / 3, 2 / 3, 1):
+        y = fy + fl * k
+        b.append(rect(fx, y - t / 2, fw, t, "#f3f4f6", INK, 1))
 
     # base tower (belakang)
-    bw = (P["gap"] + 140) * s
-    b.append(rect(ox + fw * s / 2 - bw / 2, oy + 20 * s, bw, 140 * s,
-                  "#dcfce7", "#16a34a", 2))
-    b.append(text(ox + fw * s / 2, oy + 100 * s, "TOWER", 13, "#16a34a", "middle"))
+    bw = (P["gap"] + 150) * s
+    bh = 130 * s
+    b.append(rect(cx - bw / 2, fy + 18 * s, bw, bh, "#dcfce7", GRN, 1.6, rx=4))
+    b.append(text(cx, fy + 18 * s + bh / 2 + 5, "BASE TOWER", 12, GRN, "middle", "bold"))
+
+    # tangki
+    tw, th = P["tank_l"] * s, P["tank_w"] * s
+    tx = cx - tw / 2
+    ty = fy + fl * 0.46
+    b.append(rect(tx, ty, tw, th, "#dbeafe", ACC, 1.6, rx=4))
+    b.append(text(cx, ty + th / 2 + 5, "TANGKI 5 L", 13, ACC, "middle", "bold"))
+
+    # pompa
+    pr = P["pump_d"] * s / 2
+    px, py = fx + 30 * s + pr, fy + fl - 30 * s - pr
+    b.append(circle(px, py, pr, "#fef3c7", ORG, 1.6))
+    b.append(text(px, py + 4, "PUMP", 10.5, ORG, "middle", "bold"))
 
     # titik baut
-    for fx in [0, fw]:
-        for fy in [60, fl - 60]:
-            b.append(circle(ox + fx * s, oy + fy * s, 4, DIM))
+    for bx in (fx + 14, fx + fw - 14):
+        for by in (fy + 14, fy + fl - 14):
+            b.append(circle(bx, by, 3.6, DIM))
 
     # dimensi
-    b.append(dim_h(ox, ox + fw * s, oy - 30, f"{fw}"))
-    b.append(dim_v(ox - 30, oy, oy + fl * s, f"{fl}"))
-    b.append(dim_h(ox, ox + fw * s, oy + fl * s + 50, f"lebar rangka {fw}"))
-    b.append(text(40, H - 120, "4 titik baut M6 ke chassis (plat distribusi).", 14, MUT))
-    b.append(title_block(W, H, "GAMBAR TEKNIK — RANGKA", "tampang atas"))
-    save("frame_top.svg", svg(W, H, "".join(b)))
+    b.append(dim_h(fx, fx + fw, fy + fl + 34, "420"))
+    b.append(dim_v(fx - 32, fy, fy + fl, "520"))
+
+    panel(b, 660, 150, 480, 300, "KETERANGAN",
+          ["Rangka hollow aluminium 20 × 20 mm",
+           "Tangki 5 L diletakkan serendah mungkin",
+           "Pompa + filter di sudut belakang",
+           "Base tower di ujung belakang",
+           "4 titik baut M6 ke chassis logam",
+           "Plat distribusi beban di bawah mur"],
+          "Bodi plastik tidak menahan beban modul.")
+
+    title_block(b, W, H, "GAMBAR TEKNIK — RANGKA", "tampang atas")
+    save("frame_top.svg", svg(W, H, b))
 
 
 # ============================================================
 # 2. TAMPANG SAMPING
 # ============================================================
 def frame_side():
-    W, H = 1100, 900
-    ox, oy = 130, 720          # origin di tanah, y ke atas (kita balik)
-    s = 0.42
+    W, H = 1200, 850
+    s = 0.30
+    ground = 720
+    x0 = 150
 
     def Y(z):
-        return oy - z * s
+        return ground - z * s
+
+    car_len = P["car_len"] * s
+    cz = P["chassis_z"]
+    frame_top_z = cz + P["tube"] + P["plate"]
+    tower_top_z = frame_top_z + P["tower_h"]
+    travel_top_z = tower_top_z - 40
+    travel_bot_z = travel_top_z - P["travel"]
 
     b = []
-    b.append(text(40, 45, "TAMPANG SAMPING — TINGGI & LANGKAH", 24, INK, "start", "bold"))
-    b.append(text(40, 72, "skala 0.42 · satuan mm · ESTIMASI", 14, MUT))
+    header(b, "TAMPANG SAMPING — TINGGI & LANGKAH",
+           "skala 0,30 · satuan mm · semua ukuran ESTIMASI")
 
     # tanah
-    b.append(line(ox - 30, oy, ox + 760, oy, MUT, 1.5, "8 5"))
-    b.append(text(ox + 760, oy + 22, "tanah", 13, MUT, "end"))
+    b.append(line(x0 - 40, ground, x0 + car_len + 40, ground, MUT, 1.4, "8 5"))
+    b.append(text(x0 + car_len + 40, ground + 20, "tanah", 11.5, MUT, "end"))
 
     # chassis
-    cz = P["chassis_z"]
-    b.append(rect(ox, Y(cz), P["car_len"] * s, cz * s, "none", MUT, 1.5, "8 5"))
-    b.append(text(ox + 8, Y(cz) - 8, "chassis mobil (ESTIMASI)", 13, MUT))
+    b.append(rect(x0, Y(cz), car_len, cz * s, "none", MUT, 1.4, "8 5", rx=8))
+    b.append(text(x0 + 12, ground - 12, "chassis mobil (ESTIMASI)", 11.5, MUT))
 
     # rangka
-    b.append(rect(ox + 120, Y(cz + P["tube"]), P["frame_len"] * s, P["tube"] * s,
-                  "#e5e7eb", INK, 2))
+    frame_x = x0 + 60
+    b.append(rect(frame_x, Y(frame_top_z), P["frame_len"] * s, P["tube"] * s,
+                  "#e5e7eb", INK, 1.4))
 
     # tangki
-    tz = cz + P["tube"] + P["plate"]
-    b.append(rect(ox + 120 + (P["frame_len"] - P["tank_l"]) / 2 * s, Y(tz + P["tank_h"]),
-                  P["tank_l"] * s, P["tank_h"] * s, "#dbeafe", ACC, 2))
-    b.append(text(ox + 120 + P["frame_len"] / 2 * s, Y(tz + P["tank_h"] / 2),
-                  "5L", 14, ACC, "middle"))
+    tw = P["tank_l"] * s
+    th = P["tank_h"] * s
+    tx = frame_x + 20
+    ty = Y(frame_top_z) - th
+    b.append(rect(tx, ty, tw, th, "#dbeafe", ACC, 1.6, rx=4))
+    b.append(text(tx + tw / 2, ty + th / 2 + 4, "5 L", 12, ACC, "middle", "bold"))
 
     # tower
-    tx = ox + 120 + (P["frame_len"] / 2 - 70) * s
-    top = cz + P["tube"] + P["plate"] + P["tower_h"]
-    b.append(rect(tx, Y(top), 40 * s, P["tower_h"] * s, "#dcfce7", "#16a34a", 2))
+    tower_x = frame_x + P["frame_len"] * s - 60
+    tw2 = 34
+    b.append(rect(tower_x, Y(tower_top_z), tw2, P["tower_h"] * s, "#dcfce7", GRN, 1.6))
 
-    # carriage range
-    c0 = top - P["travel"]
-    b.append(rect(tx - 60 * s, Y(top), 60 * s, P["travel"] * s, "none", ACC, 1.2, "6 5"))
-    b.append(text(tx - 66 * s, Y(top) + 4, "langkah", 12, ACC, "end"))
-    b.append(text(tx - 66 * s, Y(c0) + 4, f"{P['travel']}", 12, ACC, "end"))
-
-    # nozzle di atas & bawah
-    for z in [top - 20, c0 + 20]:
-        b.append(line(tx - 8, Y(z), tx - 70, Y(z), INK, 3))
-        b.append(circle(tx - 74, Y(z), 6, "#fca5a5", INK, 1))
+    # carriage + nozzle (atas dan bawah)
+    for z, lab in ((travel_top_z, "nozzle atas"), (travel_bot_z, "nozzle bawah")):
+        y = Y(z)
+        b.append(rect(tower_x - 46, y - 12, 46, 24, "#dbeafe", ACC, 1.2, rx=3))
+        b.append(line(tower_x - 46, y, tower_x - 78, y, INK, 2.2))
+        b.append(circle(tower_x - 82, y, 5, "#fca5a5", INK, 1))
+        b.append(text(tower_x - 90, y - 8, lab, 10.5, ACC, "end"))
 
     # dimensi
-    b.append(dim_v(ox + 40, Y(cz), Y(top), f"total {P['chassis_z'] + P['tower_h']}"))
-    b.append(dim_v(ox + 90, Y(top), Y(c0), f"travel {P['travel']}"))
-    b.append(dim_h(ox + 120, ox + 120 + P["frame_len"] * s,
-                   Y(cz + P["tube"]) + 40, f"rangka {P['frame_len']}"))
+    b.append(dim_v(x0 - 30, ground, Y(tower_top_z), "1870"))
+    b.append(dim_v(tower_x + 70, Y(travel_top_z), Y(travel_bot_z), "1200"))
+    b.append(dim_h(frame_x, frame_x + P["frame_len"] * s, Y(frame_top_z) + 34, "520"))
 
-    b.append(text(40, H - 120,
-                  "Tower 1.6 m: turunkan saat transportasi. Jalan pelan saat menyemprot.",
-                  14, MUT))
-    b.append(title_block(W, H, "GAMBAR TEKNIK — SAMPING", "tinggi total & langkah"))
-    save("frame_side.svg", svg(W, H, "".join(b)))
+    panel(b, 660, 150, 480, 300, "KETERANGAN",
+          ["Tinggi total ± 1870 mm dari tanah",
+           "Langkah nozzle 1200 mm",
+           "Tower 1600 mm, diturunkan saat transport",
+           "Tangki 5 L di atas chassis",
+           "Jalan pelan saat tower naik"],
+          "Risiko terguling naik saat tower tinggi.")
+
+    title_block(b, W, H, "GAMBAR TEKNIK — SAMPING", "tinggi total & langkah")
+    save("frame_side.svg", svg(W, H, b))
 
 
 # ============================================================
-# 3. DETAIL TOWER 2 PILAR
+# 3. MEKANISME — 1 STEPPER, BELT, 2 CARRIAGE BERLAWANAN
 # ============================================================
-def tower_detail():
-    W, H = 900, 1000
-    ox, oy = 450, 880
-    s = 0.48
-
-    def Y(z):
-        return oy - z * s
+def mechanism():
+    W, H = 1100, 900
+    cx = 400
+    top_y, bot_y = 150, 690
+    rail_gap = 130
+    rail_w = 22
 
     b = []
-    b.append(text(40, 45, "DETAIL MEKANISME — 2 PILAR + RANTAI", 24, INK, "start", "bold"))
-    b.append(text(40, 72, "Pilar 2 tetap · Pilar 1 bergerak · skala 0.48 · ESTIMASI", 14, MUT))
+    header(b, "MEKANISME — 1 STEPPER, BELT, 2 CARRIAGE",
+           "skema, tidak berskala · kiri naik saat kanan turun · ESTIMASI")
 
-    gap = P["gap"]
-    x1 = ox - gap / 2 * s     # pilar bergerak
-    x2 = ox + gap / 2 * s     # pilar tetap
-    pw = P["pillar"] * s
-    top = P["tower_h"]
+    # rail kiri & kanan
+    for rx in (cx - rail_gap / 2, cx + rail_gap / 2):
+        b.append(rect(rx - rail_w / 2, top_y, rail_w, bot_y - top_y, "#e5e7eb", INK, 1.4, rx=4))
 
-    # pilar tetap
-    b.append(rect(x2 - pw / 2, Y(top), pw, top * s, "#e5e7eb", INK, 2))
-    b.append(text(x2, Y(top) - 10, "PILAR 2 (tetap)", 13, INK, "middle", "bold"))
+    # belt loop
+    bx1, bx2 = cx - 26, cx + 26
+    b.append(line(bx1, top_y + 26, bx1, bot_y - 26, BROWN, 3))
+    b.append(line(bx2, top_y + 26, bx2, bot_y - 26, BROWN, 3))
+    b.append(circle(cx, top_y + 26, 26, "#fff7ed", BROWN, 2.4))
+    b.append(circle(cx, bot_y - 26, 26, "#fff7ed", BROWN, 2.4))
+    b.append(text(cx + 34, top_y + 30, "pulley atas", 11, BROWN))
+    b.append(text(cx + 34, bot_y - 20, "pulley bawah", 11, BROWN))
 
-    # pilar bergerak
-    z0, z1 = top / 2 - P["travel"] / 2, top / 2 + P["travel"] / 2
-    b.append(rect(x1 - pw / 2, Y(z1), pw, (z1 - z0) * s, "#dcfce7", "#16a34a", 2))
-    b.append(text(x1, Y(z1) - 10, "PILAR 1 (gerak)", 13, "#16a34a", "middle", "bold"))
-
-    # rantai
-    for dx in [-14, 14]:
-        b.append(line(x2 + dx, Y(40), x2 + dx, Y(top - 40), "#b45309", 3))
-    # sprocket
-    b.append(circle(x2, Y(40), 22 * s, "none", "#b45309", 2))
-    b.append(circle(x2, Y(top - 40), 22 * s, "none", "#b45309", 2))
-    b.append(text(x2 + 30, Y(40) + 5, "sprocket bawah", 12, "#b45309"))
-    b.append(text(x2 + 30, Y(top - 40) + 5, "sprocket atas", 12, "#b45309"))
-
-    # stepper
-    b.append(rect(x2 - 30 * s, Y(10), 60 * s, 45 * s, "#fef3c7", "#d97706", 2))
-    b.append(text(x2, Y(10) + 18, "NEMA23", 12, "#d97706", "middle"))
-
-    # carriage
-    cw, ch = P["carriage_w"] * s, P["carriage_h"] * s
-    b.append(rect(x1 - cw / 2, Y(top / 2 + ch / 2 / s), cw, ch, "#dbeafe", ACC, 2))
-    b.append(text(x1, Y(top / 2) + 5, "carriage", 12, ACC, "middle"))
+    # carriage kiri (atas) dan kanan (bawah)
+    cw, ch = 74, 34
+    left_y = top_y + 140
+    right_y = bot_y - 140
+    b.append(rect(bx1 - cw / 2, left_y - ch / 2, cw, ch, "#dbeafe", ACC, 1.8, rx=4))
+    b.append(text(bx1, left_y + 4, "KIRI", 11, ACC, "middle", "bold"))
+    b.append(rect(bx2 - cw / 2, right_y - ch / 2, cw, ch, "#dbeafe", ACC, 1.8, rx=4))
+    b.append(text(bx2, right_y + 4, "KANAN", 11, ACC, "middle", "bold"))
 
     # nozzle
-    b.append(line(x1 - cw / 2, Y(top / 2), x1 - cw / 2 - 50, Y(top / 2), INK, 3))
-    b.append(circle(x1 - cw / 2 - 54, Y(top / 2), 6, "#fca5a5", INK, 1))
-    b.append(text(x1 - cw / 2 - 60, Y(top / 2) - 10, "nozzle", 12, INK, "end"))
+    for px, py, ang in ((bx1 - cw / 2, left_y, 180), (bx2 + cw / 2, right_y, 0)):
+        b.append(line(px, py, px + (-58 if ang == 180 else 58), py, INK, 2.2))
+        b.append(circle(px + (-62 if ang == 180 else 62), py, 5, "#fca5a5", INK, 1))
+
+    # arah gerak
+    b.append(line(bx1 - cw / 2 - 92, left_y + 26, bx1 - cw / 2 - 92, left_y - 26, GRN, 2))
+    b.append(arrow_head(bx1 - cw / 2 - 92, left_y - 30, -90, GRN, 9))
+    b.append(line(bx2 + cw / 2 + 92, right_y - 26, bx2 + cw / 2 + 92, right_y + 26, GRN, 2))
+    b.append(arrow_head(bx2 + cw / 2 + 92, right_y + 30, 90, GRN, 9))
+    b.append(text(bx1 - cw / 2 - 100, left_y + 46, "naik", 10.5, GRN, "middle"))
+    b.append(text(bx2 + cw / 2 + 100, right_y - 38, "turun", 10.5, GRN, "middle"))
+
+    # stepper di bawah
+    b.append(rect(cx - 36, bot_y + 8, 72, 46, "#fef3c7", ORG, 1.6, rx=3))
+    b.append(text(cx, bot_y + 36, "STEPPER", 10.5, ORG, "middle", "bold"))
 
     # limit switch
-    for z, lab in [(top - 30, "limit atas"), (30, "limit bawah")]:
-        b.append(rect(x2 + pw / 2 + 4, Y(z) - 6, 16, 12, "#fecaca", DIM, 1.5))
-        b.append(text(x2 + pw / 2 + 26, Y(z) + 4, lab, 12, DIM))
-
-    # guide
-    b.append(line(x1 + pw / 2 + 6, Y(top), x1 + pw / 2 + 6, Y(0), ACC, 1.2, "5 4"))
-    b.append(text(x1 + pw / 2 + 12, Y(top) + 14, "linear guide", 12, ACC))
+    for ly, lab in ((top_y - 6, "limit atas"), (bot_y + 6, "limit bawah")):
+        b.append(rect(cx + rail_gap / 2 + 16, ly - 6, 16, 12, "#fecaca", DIM, 1.2))
+        b.append(text(cx + rail_gap / 2 + 38, ly + 4, lab, 10.5, DIM))
 
     # dimensi
-    b.append(dim_v(ox - 190, Y(0), Y(top), f"tower {P['tower_h']}"))
-    b.append(dim_v(ox - 140, Y(z1), Y(z0), f"travel {P['travel']}"))
-    b.append(dim_h(x1 - pw / 2, x2 + pw / 2, Y(0) + 40, f"gap {P['gap']}"))
+    b.append(dim_v(cx - rail_gap / 2 - 60, top_y, bot_y, "1200 mm"))
+    b.append(text(cx, bot_y + 78, "jarak pilar ± 90 mm", 10.5, MUT, "middle"))
 
-    b.append(text(40, H - 120,
-                  "Anti-jatuh: ratchet/pin pengunci + rem motor. Rantai tidak menahan beban samping.",
-                  13, MUT))
-    b.append(title_block(W, H, "GAMBAR TEKNIK — TOWER", "detail 2 pilar"))
-    save("tower_detail.svg", svg(W, H, "".join(b)))
+    panel(b, 660, 130, 400, 420, "CARA KERJA",
+          ["1 stepper di tengah memutar pulley",
+           "Belt menghubungkan kedua carriage",
+           "Kiri naik → kanan turun (berlawanan)",
+           "Kedua carriage dibuat sama berat",
+           "Limit switch atas & bawah = pengaman",
+           "Pakai belt GT2, jangan V-belt (selip)",
+           "Kalibrasi durasi dari halaman web"],
+          "Belt selip → kalibrasi ulang durasi.")
+
+    title_block(b, W, H, "GAMBAR TEKNIK — MEKANISME", "belt + 2 carriage berlawanan arah")
+    save("mechanism.svg", svg(W, H, b))
 
 
 # ============================================================
-# 4. EXPLODED VIEW (konsep 2D)
+# 4. EXPLODED VIEW
 # ============================================================
 def exploded():
-    W, H = 1100, 900
+    W, H = 1100, 850
     b = []
-    b.append(text(40, 45, "EXPLODED VIEW — KONSEP", 24, INK, "start", "bold"))
-    b.append(text(40, 72, "urutan perakitan · bukan gambar teknik final", 14, MUT))
+    header(b, "EXPLODED VIEW — URUTAN PERAKITAN",
+           "konsep 2D, bukan gambar teknik final")
 
     items = [
-        ("1. Rangka utama", 0, "#e5e7eb"),
-        ("2. Tower 2 pilar", 1, "#dcfce7"),
-        ("3. Carriage + nozzle", 2, "#dbeafe"),
-        ("4. Tangki 5L", 3, "#bfdbfe"),
-        ("5. Pompa + filter", 4, "#fef3c7"),
-        ("6. Box elektronik", 5, "#f3e8ff"),
+        ("1", "Rangka utama", "hollow + plat dudukan", "#e5e7eb"),
+        ("2", "Tower 2 pilar", "rail + belt + carriage", "#dcfce7"),
+        ("3", "Carriage + nozzle", "2 buah, berlawanan arah", "#dbeafe"),
+        ("4", "Tangki 5 L", "di atas plat rangka", "#bfdbfe"),
+        ("5", "Pompa + filter", "di sudut belakang", "#fef3c7"),
+        ("6", "Box elektronik", "ESP32, driver, relay, fuse", "#f3e8ff"),
     ]
-    y = 140
-    for label, i, col in items:
-        off = i * 90
-        b.append(rect(220 + off, y + i * 95, 300, 60, col, INK, 2))
-        b.append(text(220 + off + 150, y + i * 95 + 36, label, 16, INK, "middle"))
-        b.append(line(540 + off, y + i * 95 + 30, 600 + off, y + i * 95 + 30,
-                      MUT, 1.2, "6 4"))
-        b.append(text(610 + off, y + i * 95 + 34, f"komponen {i+1}", 13, MUT))
 
-    b.append(text(40, H - 120,
-                  "Urutan: rangka → tower → carriage → tangki → pompa → elektronik.",
-                  14, MUT))
-    b.append(title_block(W, H, "EXPLODED VIEW", "konsep perakitan"))
-    save("exploded.svg", svg(W, H, "".join(b)))
+    x0, y0 = 120, 130
+    bw, bh = 360, 66
+    for i, (no, name, sub, col) in enumerate(items):
+        x = x0 + i * 42
+        y = y0 + i * 98
+        b.append(rect(x, y, bw, bh, col, INK, 1.6, rx=6))
+        b.append(circle(x + 26, y + bh / 2, 15, "#ffffff", INK, 1.2))
+        b.append(text(x + 26, y + bh / 2 + 5, no, 14, INK, "middle", "bold"))
+        b.append(text(x + 52, y + 28, name, 15, INK, "start", "bold"))
+        b.append(text(x + 52, y + 48, sub, 11.5, MUT))
+        if i < len(items) - 1:
+            b.append(line(x + bw / 2, y + bh, x + bw / 2 + 42, y + bh + 32,
+                          MUT, 1.2, "6 4"))
+
+    panel(b, 610, 130, 440, 250, "URUTAN PASANG",
+          ["1. Rangka ke chassis logam (4 baut M6)",
+           "2. Tower + rail + belt",
+           "3. Carriage + nozzle",
+           "4. Tangki + selang",
+           "5. Pompa, filter, regulator",
+           "6. Box elektronik + wiring"],
+          "Cek limit switch sebelum nyalakan motor.")
+
+    title_block(b, W, H, "EXPLODED VIEW", "urutan perakitan modul")
+    save("exploded.svg", svg(W, H, b))
 
 
 if __name__ == "__main__":
     frame_top()
     frame_side()
-    tower_detail()
+    mechanism()
     exploded()
     print("Selesai.")

@@ -5,9 +5,10 @@ Folder ini berisi laporan siap cetak.
 | File | Isi |
 |---|---|
 | `LAPORAN.md` | Sumber laporan (markdown) |
-| `laporan.html` | Hasil jadi, siap dibuka di browser |
+| `laporan.pdf` | **hasil jadi, 25 halaman A4** |
+| `laporan.html` | versi web, gambar sudah ditanam di dalam file |
 | `build_laporan.py` | Mengubah `LAPORAN.md` → `laporan.html` |
-| `diagram-blok.svg` | Diagram blok sistem |
+| `diagram-blok.svg` / `.png` | Diagram blok sistem |
 | `generate_blok.py` | Membuat ulang diagram blok |
 
 ## 1. Isi identitas dulu
@@ -37,7 +38,14 @@ cd 08-DOKUMENTASI/laporan
 python3 build_laporan.py
 ```
 
-## 3. Jadi PDF (di HP)
+## 3. PDF sudah dibuat otomatis
+
+Setiap `python3 build_laporan.py` juga menghasilkan `laporan.pdf` (butuh
+`pip install weasyprint`). Nomor halaman dan daftar isi ikut otomatis.
+
+Kalau mau PDF dari HP tanpa library:
+
+## 3b. Jadi PDF (di HP)
 
 1. Buka `laporan.html` di **Chrome**.
 2. Titik tiga → **Cetak**.
