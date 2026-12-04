@@ -1,0 +1,19 @@
+# secrets & kredensial
+.env
+.env.*
+secrets.h
+secrets.example.h
+
+# log & cache
+*.log
+.pio/
+build/
+node_modules/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# session / data lokal
+session/
+*.pid

@@ -1,0 +1,964 @@
+/* ============================================================
+   SprayBot - ESP32 Controller
+   ------------------------------------------------------------
+   Fitur:
+   - ESP32 jadi hotspot sendiri (mode AP) -> buka 192.168.4.1
+   - Bisa atur WiFi tujuan dari halaman web (pindah lokasi)
+   - Stepper naik/turun, kecepatan naik & turun diatur terpisah
+   - Pompa via relay, durasi bisa diatur
+   - Tombol RUN: pompa + stepper jalan bersamaan
+   - Sensor DHT22 (suhu & kelembapan)
+   - Riwayat penyemprotan dengan tanggal & jam
+   ------------------------------------------------------------
+   Board : ESP32 DevKit (WROOM-32)
+   Library: "DHT sensor library" by Adafruit
+   ============================================================ */
+
+#include <WiFi.h>
+#include <WebServer.h>
+#include <DNSServer.h>
+#include <Preferences.h>
+#include <LittleFS.h>
+#include <ESPmDNS.h>
+#include <ArduinoOTA.h>
+#include <time.h>
+#include <sys/time.h>
+#include "esp_timer.h"
+#include "web_ui.h"
+
+/* ---------------- PIN ---------------- */
+#define PIN_STEP      26   // STEP driver stepper
+#define PIN_DIR       27   // DIR  driver stepper
+#define PIN_EN        25   // ENABLE driver (aktif LOW)
+#define PIN_LIM_TOP   32   // limit switch atas  (NO ke GND)
+#define PIN_LIM_BOT   33   // limit switch bawah (NO ke GND)
+#define PIN_PUMP      13   // relay pompa
+#define PIN_DHT        4   // data DHT22
+
+/* ---------------- KONSTANTA ---------------- */
+#define AP_PASS        "spraybot123"
+#define LOG_MAX        40
+#define LOG_FILE       "/log.csv"
+#define TZ_WIB         "WIB-7"
+
+/* ---------------- GLOBAL ---------------- */
+Preferences prefs;
+WebServer   server(80);
+DNSServer   dns;
+
+// setting (tersimpan di NVS)
+uint32_t maxSteps   = 4000;    // total langkah dari bawah ke atas
+uint32_t speedUp    = 1200;    // step/detik jog manual naik
+uint32_t speedDown  = 1500;    // step/detik jog manual turun
+uint32_t pumpSec    = 10;      // durasi tes pompa manual (detik)
+
+// kalibrasi durasi (semua diatur dari web, disimpan NVS)
+uint32_t upMs       = 15000;   // durasi naik penuh (ms)
+uint32_t downMs     = 12000;   // durasi turun penuh (ms)
+uint32_t dwellMs    = 400;     // jeda di ujung atas/bawah (ms)
+uint32_t pumpOnMs   = 5000;    // relay pompa nyala (ms)
+uint32_t pumpOffMs  = 2000;    // relay pompa mati (ms)
+uint8_t  passes     = 1;       // jumlah bolak-balik
+
+// mode lahan: aktif (semprot+gerak) / jeda (mati+diam)
+uint32_t rowActiveMs = 30000;  // durasi fase aktif (ms)
+uint32_t rowGapMs    = 10000;  // durasi fase jeda (ms)
+uint16_t rows        = 0;      // 0 = terus sampai STOP
+
+String   staSsid    = "";
+String   apSsid     = "";
+
+// posisi & gerak
+long     curPos     = 0;
+long     targetPos  = 0;
+int8_t   dir        = 0;
+bool     moving     = false;
+bool     motorEnabled = false;
+uint32_t stepIntervalUs = 800;
+uint32_t lastStepUs = 0;
+uint32_t lastMoveMs = 0;
+
+enum : uint8_t { MODE_IDLE, MODE_JOG, MODE_HOME, MODE_SWEEP };
+uint8_t  mode        = MODE_IDLE;
+uint8_t  sweepPhase  = 0;      // 1 = naik, 2 = turun
+uint32_t jogStartMs  = 0;
+
+// pompa
+bool     pumpOn     = false;
+uint32_t pumpEndMs  = 0;
+bool     pumpCycle  = false;   // mode siklus nyala/mati
+uint8_t  pumpPhase  = 0;       // 1 = nyala, 2 = mati
+uint32_t pumpNextMs = 0;
+
+// sweep terjadwal
+uint8_t  sweepNext   = 0;      // 1 = naik, 2 = turun
+uint32_t sweepWaitMs = 0;
+uint8_t  passDone    = 0;
+
+// mode lahan
+bool     rowMode     = false;
+uint8_t  rowPhase    = 0;      // 0 idle, 1 aktif, 2 jeda
+uint32_t rowEndMs    = 0;
+uint16_t rowDone     = 0;
+
+// sensor
+float    tempC      = NAN;
+float    humPct     = NAN;
+uint32_t lastDhtMs  = 0;
+
+// waktu & wifi
+bool     timeSynced = false;
+bool     ntpStarted = false;
+bool     staTrying  = false;
+uint32_t staStartMs = 0;
+uint32_t staLastTry = 0;
+uint32_t lastEpochSave = 0;
+
+// riwayat
+struct LogEntry { time_t t; float temp; float hum; uint16_t dur; uint8_t pct; };
+LogEntry logs[LOG_MAX];
+uint8_t  logHead = 0;
+uint8_t  logCount = 0;
+
+/* ============================================================
+   UTIL
+   ============================================================ */
+String fmtTime(time_t t, const char* fmt) {
+  struct tm ti;
+  localtime_r(&t, &ti);
+  char b[40];
+  strftime(b, sizeof(b), fmt, &ti);
+  return String(b);
+}
+
+String jsonEsc(const String& s) {
+  String o;
+  for (uint16_t i = 0; i < s.length(); i++) {
+    char c = s[i];
+    if (c == '"' || c == '\\') { o += '\\'; o += c; }
+    else if (c == '\n') o += "\\n";
+    else o += c;
+  }
+  return o;
+}
+
+uint32_t spsToInterval(uint32_t sps) {
+  if (sps < 50)   sps = 50;
+  if (sps > 10000) sps = 10000;
+  return 1000000UL / sps;
+}
+
+// durasi penuh (ms) -> interval per step (us)
+uint32_t intervalForDuration(uint32_t ms) {
+  if (maxSteps < 1) return 1000;
+  if (ms < 100) ms = 100;
+  uint32_t us = (ms * 1000UL) / maxSteps;
+  if (us < 150)    us = 150;
+  if (us > 200000) us = 200000;
+  return us;
+}
+
+/* ============================================================
+   SIMPAN / MUAT SETTING
+   ============================================================ */
+void saveSettings() {
+  prefs.putUInt("maxSteps", maxSteps);
+  prefs.putUInt("speedUp", speedUp);
+  prefs.putUInt("speedDown", speedDown);
+  prefs.putUInt("pumpSec", pumpSec);
+  prefs.putUInt("upMs", upMs);
+  prefs.putUInt("downMs", downMs);
+  prefs.putUInt("dwellMs", dwellMs);
+  prefs.putUInt("pumpOnMs", pumpOnMs);
+  prefs.putUInt("pumpOffMs", pumpOffMs);
+  prefs.putUChar("passes", passes);
+  prefs.putUInt("rowActiveMs", rowActiveMs);
+  prefs.putUInt("rowGapMs", rowGapMs);
+  prefs.putUShort("rows", rows);
+}
+
+void loadSettings() {
+  prefs.begin("spraybot", false);
+  maxSteps  = prefs.getUInt("maxSteps", 4000);
+  speedUp   = prefs.getUInt("speedUp", 1200);
+  speedDown = prefs.getUInt("speedDown", 1500);
+  pumpSec   = prefs.getUInt("pumpSec", 10);
+  upMs      = prefs.getUInt("upMs", 15000);
+  downMs    = prefs.getUInt("downMs", 12000);
+  dwellMs   = prefs.getUInt("dwellMs", 400);
+  pumpOnMs  = prefs.getUInt("pumpOnMs", 5000);
+  pumpOffMs = prefs.getUInt("pumpOffMs", 2000);
+  passes    = prefs.getUChar("passes", 1);
+  rowActiveMs = prefs.getUInt("rowActiveMs", 30000);
+  rowGapMs    = prefs.getUInt("rowGapMs", 10000);
+  rows        = prefs.getUShort("rows", 0);
+  staSsid   = prefs.getString("ssid", "");
+  if (maxSteps < 100) maxSteps = 100;
+  if (passes < 1) passes = 1;
+  if (upMs < 100) upMs = 100;
+  if (downMs < 100) downMs = 100;
+
+  time_t last = (time_t)prefs.getULong("epoch", 0);
+  if (last > 1600000000) {
+    struct timeval tv = { last, 0 };
+    settimeofday(&tv, nullptr);
+  }
+}
+
+/* ---------------- forward declaration ---------------- */
+void startMove(long target, uint32_t intervalUs);
+void onArrive();
+void stopPumpCycle();
+
+/* ============================================================
+   MOTOR STEPPER (non-blocking)
+   ============================================================ */
+void motorEnable(bool en) {
+  if (en == motorEnabled) return;
+  motorEnabled = en;
+  digitalWrite(PIN_EN, en ? LOW : HIGH);   // aktif LOW
+}
+
+void stopMotor() {
+  moving = false;
+  lastMoveMs = millis();
+}
+
+void onArrive() {
+  moving = false;
+  lastMoveMs = millis();
+
+  if (mode == MODE_SWEEP) {
+    if (rowMode) {
+      // mode lahan: balik arah terus selama fase aktif
+      sweepPhase  = (sweepPhase == 1) ? 2 : 1;
+      sweepNext   = sweepPhase;
+      sweepWaitMs = millis() + dwellMs;
+    } else if (sweepPhase == 1) {
+      // selesai naik -> jeda -> turun
+      sweepPhase = 2;
+      sweepNext  = 2;
+      sweepWaitMs = millis() + dwellMs;
+    } else {
+      // selesai turun
+      passDone++;
+      if (passDone < passes) {
+        sweepPhase  = 1;
+        sweepNext   = 1;
+        sweepWaitMs = millis() + dwellMs;
+      } else {
+        sweepPhase = 0;
+        sweepNext  = 0;
+        mode       = MODE_IDLE;
+        stopPumpCycle();
+      }
+    }
+  } else if (mode == MODE_HOME) {
+    curPos = 0;
+    mode = MODE_IDLE;
+  } else if (mode == MODE_JOG) {
+    mode = MODE_IDLE;
+  }
+}
+
+void startMove(long target, uint32_t intervalUs) {
+  if (target < 0) target = 0;
+  if (target > (long)maxSteps) target = (long)maxSteps;
+
+  targetPos = target;
+  if (curPos == targetPos) { onArrive(); return; }
+
+  dir = (targetPos > curPos) ? 1 : -1;
+  digitalWrite(PIN_DIR, dir > 0 ? HIGH : LOW);
+  delayMicroseconds(5);
+
+  stepIntervalUs = intervalUs;
+  lastStepUs     = micros();
+  moving         = true;
+  lastMoveMs     = millis();
+  motorEnable(true);
+}
+
+void motionTick() {
+  if (!moving) {
+    if (motorEnabled && (uint32_t)(millis() - lastMoveMs) > 900) motorEnable(false);
+    return;
+  }
+
+  bool topHit = (digitalRead(PIN_LIM_TOP) == LOW);
+  bool botHit = (digitalRead(PIN_LIM_BOT) == LOW);
+
+  if (dir > 0 && topHit) { curPos = (long)maxSteps; onArrive(); return; }
+  if (dir < 0 && botHit) { curPos = 0;             onArrive(); return; }
+
+  uint32_t now = micros();
+  if ((uint32_t)(now - lastStepUs) >= stepIntervalUs) {
+    lastStepUs += stepIntervalUs;
+
+    digitalWrite(PIN_STEP, HIGH);
+    delayMicroseconds(3);
+    digitalWrite(PIN_STEP, LOW);
+
+    curPos += dir;
+
+    if ((dir > 0 && curPos >= targetPos) || (dir < 0 && curPos <= targetPos)) {
+      curPos = targetPos;
+      onArrive();
+    }
+  }
+}
+
+/* ============================================================
+   POMPA
+   ============================================================ */
+void startPump(uint32_t sec) {
+  pumpCycle = false;
+  pumpPhase = 0;
+  digitalWrite(PIN_PUMP, HIGH);
+  pumpOn    = true;
+  pumpEndMs = millis() + (sec * 1000UL);
+}
+
+void stopPump() {
+  digitalWrite(PIN_PUMP, LOW);
+  pumpOn = false;
+}
+
+// siklus nyala/mati sesuai kalibrasi
+void startPumpCycle() {
+  pumpCycle = true;
+  pumpPhase = 1;
+  digitalWrite(PIN_PUMP, HIGH);
+  pumpOn      = true;
+  pumpNextMs  = millis() + pumpOnMs;
+}
+
+void stopPumpCycle() {
+  pumpCycle = false;
+  pumpPhase = 0;
+  stopPump();
+}
+
+void pumpTick() {
+  if (pumpCycle) {
+    if ((int32_t)(millis() - pumpNextMs) >= 0) {
+      if (pumpPhase == 1) {
+        pumpPhase = 2;
+        stopPump();
+        pumpNextMs = millis() + pumpOffMs;
+      } else {
+        pumpPhase = 1;
+        digitalWrite(PIN_PUMP, HIGH);
+        pumpOn     = true;
+        pumpNextMs = millis() + pumpOnMs;
+      }
+    }
+    return;
+  }
+  if (pumpOn && (int32_t)(millis() - pumpEndMs) >= 0) stopPump();
+}
+
+/* ============================================================
+   SENSOR DHT22 (tanpa library, bit-bang)
+   ============================================================ */
+bool dhtRead(float &tOut, float &hOut) {
+  uint8_t data[5] = {0, 0, 0, 0, 0};
+
+  // start signal
+  pinMode(PIN_DHT, OUTPUT);
+  digitalWrite(PIN_DHT, LOW);
+  delay(2);
+  digitalWrite(PIN_DHT, HIGH);
+  delayMicroseconds(30);
+  pinMode(PIN_DHT, INPUT_PULLUP);
+
+  noInterrupts();
+
+  uint32_t t0 = (uint32_t)esp_timer_get_time();
+  while (digitalRead(PIN_DHT) == HIGH) {
+    if ((uint32_t)esp_timer_get_time() - t0 > 120) { interrupts(); return false; }
+  }
+  t0 = (uint32_t)esp_timer_get_time();
+  while (digitalRead(PIN_DHT) == LOW) {
+    if ((uint32_t)esp_timer_get_time() - t0 > 120) { interrupts(); return false; }
+  }
+  t0 = (uint32_t)esp_timer_get_time();
+  while (digitalRead(PIN_DHT) == HIGH) {
+    if ((uint32_t)esp_timer_get_time() - t0 > 120) { interrupts(); return false; }
+  }
+
+  for (uint8_t i = 0; i < 40; i++) {
+    t0 = (uint32_t)esp_timer_get_time();
+    while (digitalRead(PIN_DHT) == LOW) {
+      if ((uint32_t)esp_timer_get_time() - t0 > 100) { interrupts(); return false; }
+    }
+    t0 = (uint32_t)esp_timer_get_time();
+    while (digitalRead(PIN_DHT) == HIGH) {
+      if ((uint32_t)esp_timer_get_time() - t0 > 150) { interrupts(); return false; }
+    }
+    uint32_t w = (uint32_t)esp_timer_get_time() - t0;
+    data[i >> 3] <<= 1;
+    if (w > 45) data[i >> 3] |= 1;      // 0 = ~27us, 1 = ~70us
+  }
+
+  interrupts();
+
+  uint8_t sum = (uint8_t)(data[0] + data[1] + data[2] + data[3]);
+  if (sum != data[4]) return false;
+
+  hOut = ((uint16_t)data[0] << 8 | data[1]) * 0.1f;
+
+  int16_t raw = (int16_t)((((uint16_t)(data[2] & 0x7F)) << 8) | data[3]);
+  tOut = raw * 0.1f;
+  if (data[2] & 0x80) tOut = -tOut;
+
+  return true;
+}
+
+void dhtTick() {
+  if ((uint32_t)(millis() - lastDhtMs) < 2500) return;
+  lastDhtMs = millis();
+
+  float t, h;
+  if (dhtRead(t, h)) {
+    tempC  = t;
+    humPct = h;
+  }
+}
+
+/* ============================================================
+   WAKTU
+   ============================================================ */
+void startNTP() {
+  configTzTime(TZ_WIB, "pool.ntp.org", "time.google.com", "id.pool.ntp.org");
+  ntpStarted = true;
+}
+
+void timeTick() {
+  time_t now = time(nullptr);
+  if (now > 1600000000) {
+    if (!timeSynced) timeSynced = true;
+    if ((uint32_t)(millis() - lastEpochSave) > 300000UL) {
+      lastEpochSave = millis();
+      prefs.putULong("epoch", (uint32_t)now);
+    }
+  }
+}
+
+/* ============================================================
+   RIWAYAT
+   ============================================================ */
+void addLog(time_t t, float tp, float hm, uint32_t dur, uint8_t pct) {
+  LogEntry &e = logs[logHead];
+  e.t    = t;
+  e.temp = tp;
+  e.hum  = hm;
+  e.dur  = (uint16_t)dur;
+  e.pct  = pct;
+
+  logHead = (logHead + 1) % LOG_MAX;
+  if (logCount < LOG_MAX) logCount++;
+
+  File f = LittleFS.open(LOG_FILE, "a");
+  if (!f) return;
+  if (f.size() > 200000) {
+    f.close();
+    LittleFS.remove(LOG_FILE);
+    f = LittleFS.open(LOG_FILE, "a");
+  }
+  if (f) {
+    f.printf("%ld,%.1f,%.1f,%u,%u\n",
+             (long)t,
+             isnan(e.temp) ? 0.0f : e.temp,
+             isnan(e.hum)  ? 0.0f : e.hum,
+             (unsigned)e.dur,
+             (unsigned)e.pct);
+    f.close();
+  }
+}
+
+/* ============================================================
+   WIFI
+   ============================================================ */
+void startAP() {
+  uint16_t id = (uint16_t)(ESP.getEfuseMac() & 0xFFFF);
+  char b[24];
+  snprintf(b, sizeof(b), "SprayBot-%04X", (unsigned)id);
+  apSsid = b;
+
+  WiFi.mode(WIFI_AP_STA);
+  WiFi.softAP(apSsid.c_str(), AP_PASS);
+  delay(150);
+  dns.start(53, "*", WiFi.softAPIP());
+
+  Serial.print("Hotspot : ");
+  Serial.println(apSsid);
+  Serial.print("Buka    : http://");
+  Serial.println(WiFi.softAPIP());
+}
+
+void staTick() {
+  if (staSsid.length() == 0) return;
+
+  if (WiFi.status() == WL_CONNECTED) {
+    if (!ntpStarted) startNTP();
+    return;
+  }
+
+  if (!staTrying && (uint32_t)(millis() - staLastTry) > 30000UL) {
+    Serial.println("Mencoba connect ke WiFi tersimpan…");
+    WiFi.begin(staSsid.c_str(), prefs.getString("pass", "").c_str());
+    staTrying  = true;
+    staStartMs = millis();
+    staLastTry = millis();
+    return;
+  }
+
+  if (staTrying && (uint32_t)(millis() - staStartMs) > 20000UL) {
+    WiFi.disconnect(false, false);
+    staTrying = false;
+    Serial.println("Gagal connect, tetap di mode hotspot.");
+  }
+}
+
+/* ============================================================
+   HANDLER WEB
+   ============================================================ */
+void handleRoot() {
+  server.send_P(200, "text/html; charset=utf-8", PAGE_HTML);
+}
+
+String f1(float v) {
+  if (isnan(v)) return String("null");
+  return String(v, 1);
+}
+
+void handleStatus() {
+  int32_t left = 0;
+  if (pumpOn) {
+    int32_t ms = (int32_t)(pumpEndMs - millis());
+    left = ms > 0 ? (ms + 999) / 1000 : 0;
+  }
+
+  uint8_t pct = maxSteps ? (uint8_t)((curPos * 100L) / (long)maxSteps) : 0;
+  time_t now  = time(nullptr);
+
+  String j = "{";
+  j += "\"temp\":"    + f1(tempC);
+  j += ",\"hum\":"    + f1(humPct);
+  j += ",\"pos\":"    + String((long)curPos);
+  j += ",\"pct\":"    + String((int)pct);
+  j += ",\"max\":"    + String((unsigned long)maxSteps);
+  j += ",\"moving\":" + String(moving ? "true" : "false");
+  j += ",\"dir\":"    + String((int)dir);
+  j += ",\"mode\":"   + String((int)mode);
+  j += ",\"pump\":"   + String(pumpOn ? "true" : "false");
+  j += ",\"left\":"   + String((long)left);
+  j += ",\"spUp\":"   + String((unsigned long)speedUp);
+  j += ",\"spDown\":" + String((unsigned long)speedDown);
+  j += ",\"pumpSec\":"+ String((unsigned long)pumpSec);
+  j += ",\"upMs\":"   + String((unsigned long)upMs);
+  j += ",\"downMs\":" + String((unsigned long)downMs);
+  j += ",\"dwellMs\":"+ String((unsigned long)dwellMs);
+  j += ",\"pumpOnMs\":" + String((unsigned long)pumpOnMs);
+  j += ",\"pumpOffMs\":"+ String((unsigned long)pumpOffMs);
+  j += ",\"passes\":" + String((unsigned)passes);
+  j += ",\"rowActiveMs\":" + String((unsigned long)rowActiveMs);
+  j += ",\"rowGapMs\":"    + String((unsigned long)rowGapMs);
+  j += ",\"rows\":"        + String((unsigned)rows);
+  j += ",\"rowMode\":"     + String(rowMode ? "true" : "false");
+  j += ",\"rowPhase\":"    + String((int)rowPhase);
+  j += ",\"ip\":\""   + WiFi.localIP().toString() + "\"";
+  j += ",\"ap\":\""   + jsonEsc(apSsid) + "\"";
+  j += ",\"ssid\":\"" + jsonEsc(staSsid) + "\"";
+  j += ",\"sta\":"    + String(WiFi.status() == WL_CONNECTED ? "true" : "false");
+  j += ",\"epoch\":"  + String((long)now);
+  j += ",\"tsync\":"  + String(timeSynced ? "true" : "false");
+  j += ",\"time\":\"" + (now > 1600000000 ? fmtTime(now, "%d/%m %H:%M:%S") : String("--")) + "\"";
+  j += "}";
+  server.send(200, "application/json", j);
+}
+
+void handleJog() {
+  String d = server.arg("d");
+
+  if (d == "stop") {
+    stopMotor();
+    if (mode == MODE_JOG || mode == MODE_HOME) mode = MODE_IDLE;
+    server.send(200, "application/json", "{\"ok\":true}");
+    return;
+  }
+
+  if (mode == MODE_SWEEP) {
+    server.send(200, "application/json", "{\"ok\":false,\"msg\":\"sedang running\"}");
+    return;
+  }
+
+  if (d == "up") {
+    mode = MODE_JOG;
+    jogStartMs = millis();
+    startMove((long)maxSteps, spsToInterval(speedUp));
+  } else if (d == "down") {
+    mode = MODE_JOG;
+    jogStartMs = millis();
+    startMove(0, spsToInterval(speedDown));
+  }
+  server.send(200, "application/json", "{\"ok\":true}");
+}
+
+void handleSpeed() {
+  if (server.hasArg("up")) {
+    int v = server.arg("up").toInt();
+    if (v >= 100 && v <= 8000) speedUp = v;
+  }
+  if (server.hasArg("down")) {
+    int v = server.arg("down").toInt();
+    if (v >= 100 && v <= 8000) speedDown = v;
+  }
+  saveSettings();
+  server.send(200, "application/json", "{\"ok\":true}");
+}
+
+void handleHome() {
+  if (mode == MODE_SWEEP) { server.send(409, "application/json", "{\"ok\":false}"); return; }
+  mode        = MODE_HOME;
+  jogStartMs  = millis();           // dipakai untuk timeout homing
+  targetPos   = -1000000L;          // sentinel: turun sampai limit bawah
+  dir         = -1;
+  digitalWrite(PIN_DIR, LOW);
+  stepIntervalUs = spsToInterval(speedDown / 2);   // pelan saat homing
+  lastStepUs  = micros();
+  moving      = true;
+  lastMoveMs  = millis();
+  motorEnable(true);
+  server.send(200, "application/json", "{\"ok\":true}");
+}
+
+void handleSetMax() {
+  if (curPos < 100) {
+    server.send(400, "application/json", "{\"ok\":false,\"msg\":\"posisi terlalu rendah\"}");
+    return;
+  }
+  maxSteps = (uint32_t)curPos;
+  saveSettings();
+  server.send(200, "application/json", "{\"ok\":true,\"max\":" + String((unsigned long)maxSteps) + "}");
+}
+
+void handlePump() {
+  int s = server.arg("sec").toInt();
+  if (s < 1)   s = 1;
+  if (s > 600) s = 600;
+  pumpSec = s;
+  saveSettings();
+  startPump((uint32_t)s);
+  server.send(200, "application/json", "{\"ok\":true,\"sec\":" + String(s) + "}");
+}
+
+void handlePumpOff() {
+  stopPump();
+  server.send(200, "application/json", "{\"ok\":true}");
+}
+
+void handleRun() {
+  uint8_t startPct = maxSteps ? (uint8_t)((curPos * 100L) / (long)maxSteps) : 0;
+
+  mode       = MODE_SWEEP;
+  sweepPhase = 1;
+  sweepNext  = 0;
+  passDone   = 0;
+  rowMode    = false;
+  rowPhase   = 0;
+  rowDone    = 0;
+
+  startPumpCycle();
+  startMove((long)maxSteps, intervalForDuration(upMs));
+
+  uint32_t totalSec = ((upMs + downMs + 2UL * dwellMs) * (uint32_t)passes) / 1000UL;
+  if (totalSec > 65000UL) totalSec = 65000UL;
+  addLog(time(nullptr), tempC, humPct, totalSec, startPct);
+
+  server.send(200, "application/json", "{\"ok\":true}");
+}
+
+void handleTiming() {
+  if (server.hasArg("up")) {
+    float v = server.arg("up").toFloat();
+    if (v >= 0.5f && v <= 600.0f) upMs = (uint32_t)(v * 1000.0f);
+  }
+  if (server.hasArg("down")) {
+    float v = server.arg("down").toFloat();
+    if (v >= 0.5f && v <= 600.0f) downMs = (uint32_t)(v * 1000.0f);
+  }
+  if (server.hasArg("dwell")) {
+    float v = server.arg("dwell").toFloat();
+    if (v >= 0.0f && v <= 30.0f) dwellMs = (uint32_t)(v * 1000.0f);
+  }
+  if (server.hasArg("on")) {
+    float v = server.arg("on").toFloat();
+    if (v >= 0.2f && v <= 600.0f) pumpOnMs = (uint32_t)(v * 1000.0f);
+  }
+  if (server.hasArg("off")) {
+    float v = server.arg("off").toFloat();
+    if (v >= 0.0f && v <= 600.0f) pumpOffMs = (uint32_t)(v * 1000.0f);
+  }
+  if (server.hasArg("passes")) {
+    int v = server.arg("passes").toInt();
+    if (v >= 1 && v <= 99) passes = (uint8_t)v;
+  }
+  if (server.hasArg("active")) {
+    float v = server.arg("active").toFloat();
+    if (v >= 0.5f && v <= 3600.0f) rowActiveMs = (uint32_t)(v * 1000.0f);
+  }
+  if (server.hasArg("gap")) {
+    float v = server.arg("gap").toFloat();
+    if (v >= 0.0f && v <= 3600.0f) rowGapMs = (uint32_t)(v * 1000.0f);
+  }
+  if (server.hasArg("rows")) {
+    int v = server.arg("rows").toInt();
+    if (v >= 0 && v <= 999) rows = (uint16_t)v;
+  }
+  saveSettings();
+  server.send(200, "application/json", "{\"ok\":true}");
+}
+
+void handleStop() {
+  stopMotor();
+  stopPumpCycle();
+  mode       = MODE_IDLE;
+  sweepPhase = 0;
+  sweepNext  = 0;
+  passDone   = 0;
+  rowMode    = false;
+  rowPhase   = 0;
+  rowDone    = 0;
+  server.send(200, "application/json", "{\"ok\":true}");
+}
+
+void handleRowStart() {
+  rowMode  = true;
+  rowPhase = 1;
+  rowDone  = 0;
+  rowEndMs = millis() + rowActiveMs;
+
+  mode       = MODE_SWEEP;
+  sweepPhase = 1;
+  sweepNext  = 0;
+  passDone   = 0;
+
+  startPumpCycle();
+  startMove((long)maxSteps, intervalForDuration(upMs));
+
+  server.send(200, "application/json", "{\"ok\":true}");
+}
+
+void handleLogs() {
+  String j = "[";
+  for (uint8_t i = 0; i < logCount; i++) {
+    uint8_t idx = (uint8_t)((logHead + LOG_MAX - 1 - i) % LOG_MAX);
+    LogEntry &e = logs[idx];
+    if (i) j += ",";
+    j += "{\"d\":\""  + fmtTime(e.t, "%d/%m/%Y") + "\"";
+    j += ",\"t\":\""  + fmtTime(e.t, "%H:%M:%S") + "\"";
+    j += ",\"dur\":"  + String((unsigned)e.dur);
+    j += ",\"temp\":" + String(isnan(e.temp) ? 0.0f : e.temp, 1);
+    j += ",\"hum\":"  + String(isnan(e.hum)  ? 0.0f : e.hum, 1);
+    j += ",\"pct\":"  + String((unsigned)e.pct);
+    j += "}";
+  }
+  j += "]";
+  server.send(200, "application/json", j);
+}
+
+void handleWifi() {
+  String s = server.arg("ssid");
+  String p = server.arg("pass");
+  if (s.length() == 0) {
+    server.send(400, "application/json", "{\"ok\":false}");
+    return;
+  }
+  prefs.putString("ssid", s);
+  prefs.putString("pass", p);
+  server.send(200, "application/json", "{\"ok\":true}");
+  delay(400);
+  ESP.restart();
+}
+
+void handleForget() {
+  prefs.remove("ssid");
+  prefs.remove("pass");
+  server.send(200, "application/json", "{\"ok\":true}");
+  delay(400);
+  ESP.restart();
+}
+
+void handleTime() {
+  long e = server.arg("epoch").toInt();
+  if (e > 1600000000L) {
+    struct timeval tv = { (time_t)e, 0 };
+    settimeofday(&tv, nullptr);
+    timeSynced = true;
+    prefs.putULong("epoch", (uint32_t)e);
+    server.send(200, "application/json", "{\"ok\":true}");
+  } else {
+    server.send(400, "application/json", "{\"ok\":false}");
+  }
+}
+
+void handleCal() {
+  if (server.hasArg("max")) {
+    long m = server.arg("max").toInt();
+    if (m >= 100 && m <= 2000000L) { maxSteps = (uint32_t)m; saveSettings(); }
+  }
+  server.send(200, "application/json", "{\"ok\":true,\"max\":" + String((unsigned long)maxSteps) + "}");
+}
+
+/* ============================================================
+   SETUP
+   ============================================================ */
+void setup() {
+  Serial.begin(115200);
+  delay(400);
+
+  pinMode(PIN_STEP, OUTPUT);
+  pinMode(PIN_DIR, OUTPUT);
+  pinMode(PIN_EN, OUTPUT);
+  pinMode(PIN_PUMP, OUTPUT);
+  pinMode(PIN_LIM_TOP, INPUT_PULLUP);
+  pinMode(PIN_LIM_BOT, INPUT_PULLUP);
+
+  digitalWrite(PIN_EN, HIGH);    // driver OFF dulu
+  digitalWrite(PIN_PUMP, LOW);
+  digitalWrite(PIN_STEP, LOW);
+
+  loadSettings();
+
+  if (!LittleFS.begin(true)) Serial.println("LittleFS gagal!");
+
+  setenv("TZ", TZ_WIB, 1);
+  tzset();
+
+  WiFi.setHostname("spraybot");
+  startAP();
+
+  if (staSsid.length() > 0) {
+    WiFi.begin(staSsid.c_str(), prefs.getString("pass", "").c_str());
+    staTrying  = true;
+    staStartMs = millis();
+    staLastTry = millis();
+  }
+
+  if (MDNS.begin("spraybot")) {
+    MDNS.addService("http", "tcp", 80);
+    Serial.println("mDNS: http://spraybot.local");
+  }
+
+  server.on("/",             handleRoot);
+  server.on("/api/status",   handleStatus);
+  server.on("/api/jog",      handleJog);
+  server.on("/api/speed",    handleSpeed);
+  server.on("/api/home",     handleHome);
+  server.on("/api/setmax",   handleSetMax);
+  server.on("/api/pump",     handlePump);
+  server.on("/api/pump/off", handlePumpOff);
+  server.on("/api/run",      handleRun);
+  server.on("/api/row",      handleRowStart);
+  server.on("/api/stop",     handleStop);
+  server.on("/api/logs",     handleLogs);
+  server.on("/api/wifi",     handleWifi);
+  server.on("/api/forget",   handleForget);
+  server.on("/api/time",     handleTime);
+  server.on("/api/cal",      handleCal);
+  server.on("/api/timing",   handleTiming);
+
+  // captive portal: semua URL asing diarahkan ke dashboard
+  server.onNotFound([]() {
+    String uri = server.uri();
+    if (uri.startsWith("/api/")) {
+      server.send(404, "application/json", "{\"error\":\"not found\"}");
+    } else {
+      server.sendHeader("Location", "http://192.168.4.1/", true);
+      server.send(302, "text/plain", "");
+    }
+  });
+
+  server.begin();
+
+  // OTA: update firmware lewat WiFi tanpa kabel
+  ArduinoOTA.setHostname("spraybot");
+  ArduinoOTA.setPassword("spraybot123");
+  ArduinoOTA.begin();
+
+  Serial.println("SprayBot siap.");
+  Serial.println("Buka http://192.168.4.1 (mode hotspot)");
+}
+
+/* ============================================================
+   LOOP
+   ============================================================ */
+void loop() {
+  ArduinoOTA.handle();
+  dns.processNextRequest();
+  server.handleClient();
+
+  motionTick();
+
+  // lanjutkan sweep setelah jeda ujung (kecuali sedang fase jeda lahan)
+  if (mode == MODE_SWEEP && !moving && sweepNext &&
+      !(rowMode && rowPhase == 2) &&
+      (int32_t)(millis() - sweepWaitMs) >= 0) {
+    uint8_t n = sweepNext;
+    sweepNext = 0;
+    if (n == 1) startMove((long)maxSteps, intervalForDuration(upMs));
+    else        startMove(0, intervalForDuration(downMs));
+  }
+
+  pumpTick();
+
+  // mode lahan: bergantian aktif (semprot+gerak) <-> jeda (mati+diam)
+  if (rowMode && rowPhase && (int32_t)(millis() - rowEndMs) >= 0) {
+    if (rowPhase == 1) {
+      stopPumpCycle();
+      stopMotor();
+      sweepNext = 0;
+      rowPhase  = 2;
+      rowEndMs  = millis() + rowGapMs;
+    } else {
+      rowDone++;
+      if (rows > 0 && rowDone >= rows) {
+        rowMode    = false;
+        rowPhase   = 0;
+        mode       = MODE_IDLE;
+        sweepPhase = 0;
+        sweepNext  = 0;
+      } else {
+        rowPhase = 1;
+        rowEndMs = millis() + rowActiveMs;
+        startPumpCycle();
+        if (!moving) {
+          if (sweepPhase == 2)
+            startMove(0, intervalForDuration(downMs));
+          else
+            startMove((long)maxSteps, intervalForDuration(upMs));
+        }
+      }
+    }
+  }
+
+  dhtTick();
+  staTick();
+  timeTick();
+
+  // jog otomatis berhenti kalau ketahan > 12 detik
+  if (mode == MODE_JOG && moving && (uint32_t)(millis() - jogStartMs) > 12000UL) {
+    stopMotor();
+    mode = MODE_IDLE;
+  }
+
+  // pengaman: homing tidak boleh jalan terus kalau limit switch tidak ada
+  if (mode == MODE_HOME && moving && (uint32_t)(millis() - jogStartMs) > 30000UL) {
+    stopMotor();
+    curPos = 0;
+    mode = MODE_IDLE;
+    Serial.println("Homing timeout - cek limit switch bawah!");
+  }
+}

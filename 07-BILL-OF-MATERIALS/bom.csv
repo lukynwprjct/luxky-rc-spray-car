@@ -1,0 +1,30 @@
+no,nama,jumlah,spesifikasi,ukuran,material,fungsi,estimasi_harga,total
+1,ESP32 DevKit,1,Type-C 30 pin,-,PCB,kontrol utama,80000,80000
+2,Driver stepper,1,TB6600 4A,-,PCB,driver NEMA23,120000,120000
+3,Stepper motor,1,NEMA23 1.2Nm,-,logam,penggerak rantai,200000,200000
+4,Sprocket driver,1,08B 15T,-,baja,penarik rantai,100000,100000
+5,Sprocket idler,1,08B 15T + bearing,-,baja,pembalik rantai,60000,60000
+6,Roller chain,1,08B 1.5m,-,baja,transmisi angkat,150000,150000
+7,Linear rail,2,MGN12 300mm,-,baja,guide pilar,200000,200000
+8,Hollow,1,20x20x1.2mm 6m,-,aluminium,rangka utama,150000,150000
+9,Plat,1,2-3mm 1x1m,-,besi,plat dudukan,80000,80000
+10,Tangki air,1,5L + fitting,200x150x200mm,HDPE,tampung cairan,80000,80000
+11,Pompa diaphragm,1,DC 12V 3L/min,-,kombinasi,alirkan cairan,150000,150000
+12,Filter air,1,inline 1/2,-,plastik,saring kotoran,50000,50000
+13,Regulator + gauge,1,0-8 bar,-,kuningan,atur tekanan,100000,100000
+14,Solenoid valve,1,NC 12V 1/2,-,kuningan,buka tutup aliran,120000,120000
+15,Nozzle sprayer,2,adjustable mist,-,kuningan,semprot,80000,80000
+16,Limit switch,2,micro NO,-,plastik,batas atas bawah,40000,40000
+17,Sensor jarak,1,JSN-SR04T waterproof,-,PCB,deteksi tinggi tanaman,80000,80000
+18,Baterai,1,12V 5Ah,-,SLA/daya,sumber daya,250000,250000
+19,Buck converter,1,12V-5V 3A,-,PCB,daya ESP32,40000,40000
+20,Relay pompa,1,5V 1ch 10A,-,PCB,switch pompa,30000,30000
+21,Relay solenoid,1,5V 1ch 5A,-,PCB,switch solenoid,30000,30000
+22,Fuse holder,1,10A + fuse,-,plastik,proteksi,30000,30000
+23,Emergency stop,1,NC tombol,-,plastik,matikan darurat,40000,40000
+24,Terminal block,1,12 way,-,plastik,distribusi kabel,30000,30000
+25,Kabel + konektor,1,AWG18/22 set,-,kombinasi,wiring,150000,150000
+26,Selang + fitting,1,1/2 inci 3m,-,kombinasi,jalur cairan,100000,100000
+27,Bracket + baut,1,M5/M6 set,-,besi,monting,100000,100000
+28,Bearing flange,2,8mm,-,baja,dudukan poros,60000,60000
+,,,,,,,,2700000
