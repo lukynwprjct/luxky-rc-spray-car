@@ -173,7 +173,7 @@ Sistem terdiri dari tiga bagian:
 | Mekanisme | 2 pilar, sabuk, 2 carriage berlawanan arah |
 | Kontrol | ESP32, web melalui hotspot WiFi |
 | Daya | Baterai 12 V 5 Ah |
-| Pengaman | Limit switch atas/bawah, float switch, E-stop |
+| Pengaman | Limit switch atas/bawah, float switch (E-stop: rencana, belum di firmware) |
 
 ## 3.3 Perancangan Mekanik
 
@@ -326,7 +326,7 @@ Rincian lengkap ada pada `07-BILL-OF-MATERIALS/bom.csv`. Harga bersifat estimasi
 | Mobil RC | < 5 |
 | **Total berjalan** | **± 19,4** |
 
-Rasio beban terhadap mobil sekitar **3 : 1**. Beban ini berat, sehingga pengujian harus dilakukan bertahap: mulai dari 1 liter, lalu 2 liter, baru 5 liter.
+Rasio beban terhadap mobil sekitar **4 : 1**. Ini sangat berat untuk mobil RC di bawah 5 kg, sehingga pengujian wajib bertahap: mulai dari 1 liter, lalu 2 liter, baru 5 liter. Jika mobil tidak mampu menariknya, tangki harus diperkecil atau mobil diganti skala lebih besar.
 
 ### 4.3.2 Risiko Terguling
 
@@ -384,12 +384,14 @@ Dengan percepatan 3 g, tegangan menjadi ± 42 MPa dan *safety factor* turun menj
 | Beban | Arus 12 V |
 |---|---|
 | Pompa | 2–3 A |
-| Stepper | 1,5 A |
+| Stepper 5 V (lewat buck) | 0,15 A |
 | Solenoid | 0,8 A |
 | ESP32 dan sensor | 0,3 A |
-| **Arus puncak** | **± 5,6 A** |
+| **Arus puncak** | **± 4,3 A** |
 
-Fuse utama 10 A. Baterai 12 V 5 Ah cukup untuk pemakaian campuran sekitar 50–60 menit.
+Tanpa fuse, arus hubung singkat tidak dibatasi. Baterai 12 V 5 Ah secara teori
+bertahan ± 70–100 menit dengan pompa menyala terus, tetapi pemakaian campuran
+dan penuaan baterai membuat angka nyata sekitar 45–70 menit.
 
 <!--pagebreak-->
 
@@ -434,7 +436,7 @@ Kendala utama yang masih dihadapi adalah **ukuran mobil RC belum diukur secara p
 1. Ukuran asli mobil RC belum diukur.
 2. Firmware belum diuji pada alat sebenarnya.
 3. Render 3D dan file STL belum dibuat karena membutuhkan komputer dengan aplikasi OpenSCAD.
-4. Persentase level air belum tersedia; sensor yang dipakai baru berupa float switch.
+4. Persentase level air masih berupa estimasi dari lama pompa menyala, bukan pengukuran langsung; sensor yang dipakai baru float switch.
 
 <!--pagebreak-->
 

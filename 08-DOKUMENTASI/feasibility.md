@@ -19,7 +19,7 @@ Semua angka = estimasi sampai mobil ditimbang/diukur. Tandai **ESTIMASI**.
 | Mobil RC | < 5 |
 | **Total berjalan** | **± 19.4** |
 
-**Rasio payload : mobil ≈ 3 : 1.** Berat, tapi masih mungkin untuk chassis skala besar. Wajib uji bertahap.
+**Rasio payload : mobil ≈ 4 : 1.** Sangat berat untuk mobil RC di bawah 5 kg. Wajib uji bertahap; kalau gagal, perkecil tangki atau pakai mobil skala lebih besar.
 
 ### Rekomendasi pengurangan berat
 - Rangka aluminium 20×20 (bukan besi) → hemat ± 1,2 kg.
@@ -100,7 +100,7 @@ Titik lemah bukan rangka, tapi:
 | **Peak** | **± 4.3 A** |
 
 - Tanpa fuse (keputusan pengguna); risiko korsleting ditanggung — pasang fuse blade 10 A bila memungkinkan.
-- Baterai 12V 5Ah → ± 50–60 menit pemakaian campur.
+- Baterai 12V 5Ah → ± 45–70 menit pemakaian campur (teori 70–100 menit).
 - Pompa start butuh arus lonjakan: tambah kapasitor 1000 µF di rail 12V.
 - Buck 5V terpisah untuk ESP32.
 

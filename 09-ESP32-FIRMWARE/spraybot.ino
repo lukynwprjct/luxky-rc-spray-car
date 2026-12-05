@@ -52,10 +52,11 @@ const uint8_t COIL_SEQ[8][4] = {
 };
 
 // batas kecepatan aman motor 5V geared. Lebih cepat dari ini = motor stall.
-#define MOTOR_MIN_US   1200UL
+#define MOTOR_MIN_US   2000UL
 
 // kapasitas tangki: 5 L / 3 L per menit = 100 menit pompa
 #define TANK_FULL_SEC  6000UL
+#define COIL_HOLD_MS   5000UL   // lama tes 1 fase dari web
 
 /* ---------------- KONSTANTA ---------------- */
 #define AP_PASS        "spraybot123"
@@ -75,8 +76,8 @@ uint32_t speedDown  = 350;    // step/detik jog manual turun
 uint32_t pumpSec    = 10;      // durasi tes pompa manual (detik)
 
 // kalibrasi durasi (semua diatur dari web, disimpan NVS)
-uint32_t upMs       = 30000;   // durasi naik penuh (ms)
-uint32_t downMs     = 28000;   // durasi turun penuh (ms)
+uint32_t upMs       = 35000;   // durasi naik penuh (ms)
+uint32_t downMs     = 32000;   // durasi turun penuh (ms)
 uint32_t dwellMs    = 400;     // jeda di ujung atas/bawah (ms)
 uint32_t pumpOnMs   = 5000;    // relay pompa nyala (ms)
 uint32_t pumpOffMs  = 2000;    // relay pompa mati (ms)
@@ -100,6 +101,7 @@ uint32_t stepIntervalUs = 800;
 uint32_t lastStepUs = 0;
 uint32_t lastMoveMs = 0;
 uint8_t  coilPhase  = 0;
+uint32_t coilHoldUntil = 0;
 
 enum : uint8_t { MODE_IDLE, MODE_JOG, MODE_HOME, MODE_SWEEP };
 uint8_t  mode        = MODE_IDLE;
@@ -216,8 +218,8 @@ void loadSettings() {
   speedUp   = prefs.getUInt("speedUp", 300);
   speedDown = prefs.getUInt("speedDown", 350);
   pumpSec   = prefs.getUInt("pumpSec", 10);
-  upMs      = prefs.getUInt("upMs", 30000);
-  downMs    = prefs.getUInt("downMs", 28000);
+  upMs      = prefs.getUInt("upMs", 35000);
+  downMs    = prefs.getUInt("downMs", 32000);
   dwellMs   = prefs.getUInt("dwellMs", 400);
   pumpOnMs  = prefs.getUInt("pumpOnMs", 5000);
   pumpOffMs = prefs.getUInt("pumpOffMs", 2000);
@@ -314,6 +316,7 @@ void startMove(long target, uint32_t intervalUs) {
 
   dir = (targetPos > curPos) ? 1 : -1;
 
+  coilHoldUntil  = 0;
   stepIntervalUs = intervalUs;
   lastStepUs     = micros();
   moving         = true;
@@ -323,7 +326,13 @@ void startMove(long target, uint32_t intervalUs) {
 
 void motionTick() {
   if (!moving) {
-    if (motorEnabled && (uint32_t)(millis() - lastMoveMs) > 900) motorEnable(false);
+    if (motorEnabled) {
+      if (coilHoldUntil) {
+        if ((int32_t)(millis() - coilHoldUntil) >= 0) { coilHoldUntil = 0; motorEnable(false); }
+      } else if ((uint32_t)(millis() - lastMoveMs) > 900) {
+        motorEnable(false);
+      }
+    }
     return;
   }
 
@@ -678,6 +687,10 @@ void handleStatus() {
   j += ",\"waterWarn\":"   + String(waterWarnStable ? "true" : "false");
   j += ",\"usedSec\":"     + String((unsigned long)usedSec);
   j += ",\"tankPct\":"     + String((int)tankPct());
+  j += ",\"limTop\":"      + String(digitalRead(PIN_LIM_TOP) == LOW ? "true" : "false");
+  j += ",\"limBot\":"      + String(digitalRead(PIN_LIM_BOT) == LOW ? "true" : "false");
+  j += ",\"coilOn\":"      + String(motorEnabled ? "true" : "false");
+  j += ",\"coilPhase\":"   + String((int)coilPhase);
   j += ",\"ip\":\""   + WiFi.localIP().toString() + "\"";
   j += ",\"ap\":\""   + jsonEsc(apSsid) + "\"";
   j += ",\"ssid\":\"" + jsonEsc(staSsid) + "\"";
@@ -732,6 +745,7 @@ void handleSpeed() {
 void handleHome() {
   if (mode == MODE_SWEEP) { server.send(409, "application/json", "{\"ok\":false}"); return; }
   mode        = MODE_HOME;
+  coilHoldUntil = 0;
   jogStartMs  = millis();           // dipakai untuk timeout homing
   targetPos   = -1000000L;          // sentinel: turun sampai limit bawah
   dir         = -1;
@@ -933,6 +947,29 @@ void handleCal() {
   server.send(200, "application/json", "{\"ok\":true,\"max\":" + String((unsigned long)maxSteps) + "}");
 }
 
+void handleCoil() {
+  // tes manual 1 fase (0..7) selama 5 detik. Berguna saat motor tidak berputar.
+  if (server.hasArg("off")) {
+    coilHoldUntil = 0;
+    motorEnable(false);
+    server.send(200, "application/json", "{\"ok\":true,\"coilOn\":false}");
+    return;
+  }
+  int n = server.arg("n").toInt();
+  if (n < 0 || n > 7) {
+    server.send(400, "application/json", "{\"ok\":false,\"msg\":\"n harus 0..7\"}");
+    return;
+  }
+  stopMotor();
+  mode          = MODE_IDLE;
+  coilPhase     = (uint8_t)n;
+  motorEnabled  = true;
+  applyCoils();
+  coilHoldUntil = millis() + COIL_HOLD_MS;
+  lastMoveMs    = millis();
+  server.send(200, "application/json", "{\"ok\":true,\"phase\":" + String(n) + "}");
+}
+
 void handleTank() {
   if (server.hasArg("reset")) {
     usedSec = 0;
@@ -1008,6 +1045,7 @@ void setup() {
   server.on("/api/time",     handleTime);
   server.on("/api/cal",      handleCal);
   server.on("/api/timing",   handleTiming);
+  server.on("/api/coil",     handleCoil);
   server.on("/api/tank",     handleTank);
 
   // captive portal: semua URL asing diarahkan ke dashboard

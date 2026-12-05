@@ -60,7 +60,7 @@ Parameter motor:
 | Steps per putaran output | 512 (32 step × 1/16 gearing) |
 | Pulley GT2 20T | 40 mm per putaran |
 | Langkah 1200 mm | ±30 putaran = ±15.360 step |
-| Kecepatan aman | ≤ 800 step/detik (interval ≥ 1200 µs) |
+| Kecepatan aman | ≤ 500 step/detik (interval ≥ 2000 µs) |
 | Waktu tempuh penuh | ±30 detik (tergantung beban) |
 
 ### Limit switch (2 buah, NO)
@@ -145,7 +145,7 @@ python3 build.py
    - Tahan **▲ Naik** sampai tinggi maksimum yang diinginkan.
    - Tekan **Set Max di sini** → tinggi itu jadi 100 %.
 5. Isi **durasi naik penuh** dan **durasi turun penuh** (detik). Ini yang dipakai saat RUN,
-   bukan step/detik. Contoh untuk 1,2 m: naik **30 s**, turun **28 s**.
+   bukan step/detik. Contoh untuk 1,2 m: naik **35 s**, turun **32 s**.
 6. Isi **jeda di ujung** (detik) supaya motor berhenti sebentar sebelum balik arah.
 7. Isi **pompa nyala** / **pompa mati** (detik) dan **jumlah bolak-balik**.
 8. Tekan **Simpan kalibrasi** → masuk NVS, tahan restart.
@@ -190,6 +190,8 @@ GET /api/cal?max=16000
 GET /api/timing?up=30&down=28&dwell=0.4&on=5&off=2&passes=1&active=30&gap=10&rows=0
 GET /api/row
 GET /api/tank?reset=1
+GET /api/coil?n=0..7        (tes 1 fase, 5 detik)
+GET /api/coil?off=1
 ```
 
 Contoh dari Termux:
@@ -202,7 +204,12 @@ curl "http://192.168.4.1/api/tank?reset=1"
 ```
 
 Field tambahan di `/api/status`: `usedSec` (detik pompa), `tankPct` (sisa %),
-`water` (float kritis), `waterWarn` (LED kuning).
+`water` (float kritis), `waterWarn` (LED kuning), `limTop` / `limBot` (status
+mentah limit switch), `coilOn` / `coilPhase` (kondisi coil ULN2003).
+
+Untuk mendiagnosis motor tanpa multimeter: panggil `/api/coil?n=0` sampai `n=7`
+satu per satu. Motor harus bergerak sedikit tiap fase. Kalau tidak, masalah di
+wiring/board, bukan firmware.
 
 ---
 
