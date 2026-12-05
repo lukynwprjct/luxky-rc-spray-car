@@ -1,11 +1,11 @@
 no,nama,jumlah,spesifikasi,ukuran,material,fungsi,estimasi_harga,total
 1,ESP32 DevKit,1,Type-C 30 pin,-,PCB,kontrol utama,80000,80000
-2,Driver stepper,1,TB6600 4A,-,PCB,driver NEMA23,120000,120000
-3,Stepper motor,1,NEMA23 1.2Nm,-,logam,penggerak rantai,200000,200000
-4,Sprocket driver,1,08B 15T,-,baja,penarik rantai,100000,100000
-5,Sprocket idler,1,08B 15T + bearing,-,baja,pembalik rantai,60000,60000
-6,Roller chain,1,08B 1.5m,-,baja,transmisi angkat,150000,150000
-7,Linear rail,2,MGN12 300mm,-,baja,guide pilar,200000,200000
+2,Driver ULN2003,1,board 4 kanal + kabel,-,PCB,driver stepper 5V,15000,15000
+3,Geared stepper,1,5V 32-step 1/16,-,logam,penggerak belt,45000,45000
+4,Pulley GT2 20T,2,6mm bore 5mm,-,aluminium,penarik belt,40000,40000
+5,Belt GT2,1,6mm lebar 2m,-,karet,transmisi angkat,45000,45000
+6,Bearing 608ZZ,2,8x22x7mm,-,baja,dudukan poros pulley,20000,20000
+7,Linear rail,2,MGN12 300mm,-,baja,guide carriage,200000,200000
 8,Hollow,1,20x20x1.2mm 6m,-,aluminium,rangka utama,150000,150000
 9,Plat,1,2-3mm 1x1m,-,besi,plat dudukan,80000,80000
 10,Tangki air,1,5L + fitting,200x150x200mm,HDPE,tampung cairan,80000,80000
@@ -17,18 +17,16 @@ no,nama,jumlah,spesifikasi,ukuran,material,fungsi,estimasi_harga,total
 16,Limit switch,2,micro NO,-,plastik,batas atas bawah,40000,40000
 17,Sensor jarak,1,JSN-SR04T waterproof,-,PCB,deteksi tinggi tanaman,80000,80000
 18,Baterai,1,12V 5Ah,-,SLA/daya,sumber daya,250000,250000
-19,Buck converter,1,12V-5V 3A,-,PCB,daya ESP32,40000,40000
+19,Buck converter,1,12V-5V 3A,-,PCB,daya ESP32 + stepper,40000,40000
 20,Relay pompa,1,5V 1ch 10A,-,PCB,switch pompa,30000,30000
 21,Relay solenoid,1,5V 1ch 5A,-,PCB,switch solenoid,30000,30000
-22,Fuse holder,1,10A + fuse,-,plastik,proteksi,30000,30000
-23,Emergency stop,1,NC tombol,-,plastik,matikan darurat,40000,40000
-24,Terminal block,1,12 way,-,plastik,distribusi kabel,30000,30000
-25,Kabel + konektor,1,AWG18/22 set,-,kombinasi,wiring,150000,150000
-26,Selang + fitting,1,1/2 inci 3m,-,kombinasi,jalur cairan,100000,100000
-27,Bracket + baut,1,M5/M6 set,-,besi,monting,100000,100000
-28,Bearing flange,2,8mm,-,baja,dudukan poros,60000,60000
-29,Float switch,2,NC PP mini,-,plastik,level air kritis + warning,30000,30000
-30,LED 5mm,2,kuning + merah,-,plastik,indikator level,3000,3000
-31,Resistor,2,220 ohm 1/4W,-,karbon,batas arus LED,2000,2000
-32,Buzzer,1,aktif 5V,-,plastik,alarm air rendah,8000,8000
-,,,,,,,,2743000
+22,Emergency stop,1,NC tombol,-,plastik,matikan darurat,40000,40000
+23,Terminal block,1,12 way,-,plastik,distribusi kabel,30000,30000
+24,Kabel + konektor,1,AWG18/22 set,-,kombinasi,wiring,150000,150000
+25,Selang + fitting,1,1/2 inci 3m,-,kombinasi,jalur cairan,100000,100000
+26,Bracket + baut,1,M5/M6 set,-,besi,monting,100000,100000
+27,Float switch,1,reed vertikal PP,-,plastik,level air kritis,25000,25000
+28,LED 5mm,2,kuning + merah,-,plastik,indikator level,3000,3000
+29,Resistor,2,220 ohm 1/4W,-,karbon,batas arus LED,2000,2000
+30,Buzzer,1,aktif 5V,-,plastik,alarm air rendah,8000,8000
+,,,,,,,,2183000

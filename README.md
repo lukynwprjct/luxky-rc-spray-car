@@ -8,9 +8,9 @@ Modul penyemprot tanaman untuk mobil RC yang sudah ada. Mobil asli tidak diubah;
 | Tinggi tanaman | 1–1,5 m |
 | Berat mobil RC | < 5 kg |
 | Tangki | **5 L (5 kg air)** |
-| Mekanisme | 2 pilar sejajar, Pilar 1 naik-turun via rantai, Pilar 2 tetap |
-| Motor | NEMA 23 + driver TB6600 |
-| Kontrol | ESP32, web + mode otomatis sensor jarak |
+| Mekanisme | 2 pilar sejajar, belt GT2, 2 carriage berlawanan arah (1 stepper di tengah) |
+| Motor | Geared stepper 5 V 32-step 1/16 + driver ULN2003 |
+| Kontrol | ESP32, web UI (hotspot + WiFi), mode lahan |
 | Baterai | 12V |
 
 ## Status
@@ -25,7 +25,8 @@ Modul penyemprot tanaman untuk mobil RC yang sudah ada. Mobil asli tidak diubah;
 - [ ] Ukuran aktual mobil (menunggu pengukuran)
 - [ ] Render/STL final (butuh OpenSCAD di PC)
 - [x] Sensor level air (float switch + LED + buzzer)
-- [ ] Persentase level air (load cell/HC-SR04)
+- [x] Estimasi persentase air (waktu pompa) + float switch
+- [ ] Persentase level air presisi (load cell)
 
 ## Struktur
 ```
@@ -38,7 +39,7 @@ LUXKY-RC-SPRAY-CAR/
 ├── 06-WIRING-DIAGRAM/     wiring.md
 ├── 07-BILL-OF-MATERIALS/  bom.csv + bom.md + bom-komponen.png
 ├── 08-DOKUMENTASI/        feasibility.md, assembly.md, laporan/ (PDF laporan sekolah)
-└── 09-ESP32-FIRMWARE/     firmware (next)
+└── 09-ESP32-FIRMWARE/     firmware ESP32 + panduan upload
 ```
 
 ## Quick start CAD

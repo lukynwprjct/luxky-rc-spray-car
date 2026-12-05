@@ -27,9 +27,11 @@
 #include "web_ui.h"
 
 /* ---------------- PIN ---------------- */
-#define PIN_STEP      26   // STEP driver stepper
-#define PIN_DIR       27   // DIR  driver stepper
-#define PIN_EN        25   // ENABLE driver (aktif LOW)
+// Driver ULN2003 (board 4 kanal). Motor: geared stepper 5V 32-step 1/16.
+#define PIN_IN1       26   // kabel biru   ULN2003 IN1
+#define PIN_IN2       27   // kabel pink   ULN2003 IN2
+#define PIN_IN3       25   // kabel kuning ULN2003 IN3
+#define PIN_IN4       14   // kabel oranye ULN2003 IN4
 #define PIN_LIM_TOP   32   // limit switch atas  (NO ke GND)
 #define PIN_LIM_BOT   33   // limit switch bawah (NO ke GND)
 #define PIN_PUMP      13   // relay pompa
@@ -40,7 +42,20 @@
 #define PIN_LED_R     22   // LED merah (5%)
 #define PIN_BUZZER    23   // buzzer aktif
 
-#define HAS_WARN_FLOAT 0   // set 1 kalau float switch kedua dipasang
+#define HAS_WARN_FLOAT 0   // 1 = ada sensor float kedua (opsional)
+
+// urutan half-step ULN2003: IN1..IN4
+const uint8_t COIL_PIN[4] = { PIN_IN1, PIN_IN2, PIN_IN3, PIN_IN4 };
+const uint8_t COIL_SEQ[8][4] = {
+  {1,0,0,0}, {1,1,0,0}, {0,1,0,0}, {0,1,1,0},
+  {0,0,1,0}, {0,0,1,1}, {0,0,0,1}, {1,0,0,1}
+};
+
+// batas kecepatan aman motor 5V geared. Lebih cepat dari ini = motor stall.
+#define MOTOR_MIN_US   1200UL
+
+// kapasitas tangki: 5 L / 3 L per menit = 100 menit pompa
+#define TANK_FULL_SEC  6000UL
 
 /* ---------------- KONSTANTA ---------------- */
 #define AP_PASS        "spraybot123"
@@ -54,14 +69,14 @@ WebServer   server(80);
 DNSServer   dns;
 
 // setting (tersimpan di NVS)
-uint32_t maxSteps   = 4000;    // total langkah dari bawah ke atas
-uint32_t speedUp    = 1200;    // step/detik jog manual naik
-uint32_t speedDown  = 1500;    // step/detik jog manual turun
+uint32_t maxSteps   = 16000;    // total langkah dari bawah ke atas
+uint32_t speedUp    = 300;    // step/detik jog manual naik
+uint32_t speedDown  = 350;    // step/detik jog manual turun
 uint32_t pumpSec    = 10;      // durasi tes pompa manual (detik)
 
 // kalibrasi durasi (semua diatur dari web, disimpan NVS)
-uint32_t upMs       = 15000;   // durasi naik penuh (ms)
-uint32_t downMs     = 12000;   // durasi turun penuh (ms)
+uint32_t upMs       = 30000;   // durasi naik penuh (ms)
+uint32_t downMs     = 28000;   // durasi turun penuh (ms)
 uint32_t dwellMs    = 400;     // jeda di ujung atas/bawah (ms)
 uint32_t pumpOnMs   = 5000;    // relay pompa nyala (ms)
 uint32_t pumpOffMs  = 2000;    // relay pompa mati (ms)
@@ -84,6 +99,7 @@ bool     motorEnabled = false;
 uint32_t stepIntervalUs = 800;
 uint32_t lastStepUs = 0;
 uint32_t lastMoveMs = 0;
+uint8_t  coilPhase  = 0;
 
 enum : uint8_t { MODE_IDLE, MODE_JOG, MODE_HOME, MODE_SWEEP };
 uint8_t  mode        = MODE_IDLE;
@@ -116,6 +132,7 @@ uint32_t lastDhtMs  = 0;
 // level air
 bool     waterLowStable  = false;
 bool     waterWarnStable = false;
+uint32_t usedSec         = 0;      // total detik pompa menyala (estimasi tangki)
 uint32_t buzzerNextMs    = 0;
 bool     buzzerOn        = false;
 
@@ -156,9 +173,11 @@ String jsonEsc(const String& s) {
 }
 
 uint32_t spsToInterval(uint32_t sps) {
-  if (sps < 50)   sps = 50;
-  if (sps > 10000) sps = 10000;
-  return 1000000UL / sps;
+  if (sps < 50)  sps = 50;
+  if (sps > 800) sps = 800;              // maks 800 step/detik (motor 5V)
+  uint32_t us = 1000000UL / sps;
+  if (us < MOTOR_MIN_US) us = MOTOR_MIN_US;
+  return us;
 }
 
 // durasi penuh (ms) -> interval per step (us)
@@ -166,7 +185,7 @@ uint32_t intervalForDuration(uint32_t ms) {
   if (maxSteps < 1) return 1000;
   if (ms < 100) ms = 100;
   uint32_t us = (ms * 1000UL) / maxSteps;
-  if (us < 150)    us = 150;
+  if (us < MOTOR_MIN_US) us = MOTOR_MIN_US;
   if (us > 200000) us = 200000;
   return us;
 }
@@ -188,16 +207,17 @@ void saveSettings() {
   prefs.putUInt("rowActiveMs", rowActiveMs);
   prefs.putUInt("rowGapMs", rowGapMs);
   prefs.putUShort("rows", rows);
+  prefs.putUInt("usedSec", usedSec);
 }
 
 void loadSettings() {
   prefs.begin("spraybot", false);
-  maxSteps  = prefs.getUInt("maxSteps", 4000);
-  speedUp   = prefs.getUInt("speedUp", 1200);
-  speedDown = prefs.getUInt("speedDown", 1500);
+  maxSteps  = prefs.getUInt("maxSteps", 16000);
+  speedUp   = prefs.getUInt("speedUp", 300);
+  speedDown = prefs.getUInt("speedDown", 350);
   pumpSec   = prefs.getUInt("pumpSec", 10);
-  upMs      = prefs.getUInt("upMs", 15000);
-  downMs    = prefs.getUInt("downMs", 12000);
+  upMs      = prefs.getUInt("upMs", 30000);
+  downMs    = prefs.getUInt("downMs", 28000);
   dwellMs   = prefs.getUInt("dwellMs", 400);
   pumpOnMs  = prefs.getUInt("pumpOnMs", 5000);
   pumpOffMs = prefs.getUInt("pumpOffMs", 2000);
@@ -205,6 +225,7 @@ void loadSettings() {
   rowActiveMs = prefs.getUInt("rowActiveMs", 30000);
   rowGapMs    = prefs.getUInt("rowGapMs", 10000);
   rows        = prefs.getUShort("rows", 0);
+  usedSec     = prefs.getUInt("usedSec", 0);
   staSsid   = prefs.getString("ssid", "");
   if (maxSteps < 100) maxSteps = 100;
   if (passes < 1) passes = 1;
@@ -226,10 +247,20 @@ void stopPumpCycle();
 /* ============================================================
    MOTOR STEPPER (non-blocking)
    ============================================================ */
+void applyCoils() {
+  for (uint8_t i = 0; i < 4; i++)
+    digitalWrite(COIL_PIN[i], COIL_SEQ[coilPhase][i] ? HIGH : LOW);
+}
+
+void releaseCoils() {
+  for (uint8_t i = 0; i < 4; i++) digitalWrite(COIL_PIN[i], LOW);
+}
+
 void motorEnable(bool en) {
   if (en == motorEnabled) return;
   motorEnabled = en;
-  digitalWrite(PIN_EN, en ? LOW : HIGH);   // aktif LOW
+  if (en) applyCoils();
+  else    releaseCoils();       // coil dilepas supaya ULN2003 tidak panas
 }
 
 void stopMotor() {
@@ -282,8 +313,6 @@ void startMove(long target, uint32_t intervalUs) {
   if (curPos == targetPos) { onArrive(); return; }
 
   dir = (targetPos > curPos) ? 1 : -1;
-  digitalWrite(PIN_DIR, dir > 0 ? HIGH : LOW);
-  delayMicroseconds(5);
 
   stepIntervalUs = intervalUs;
   lastStepUs     = micros();
@@ -308,9 +337,8 @@ void motionTick() {
   if ((uint32_t)(now - lastStepUs) >= stepIntervalUs) {
     lastStepUs += stepIntervalUs;
 
-    digitalWrite(PIN_STEP, HIGH);
-    delayMicroseconds(3);
-    digitalWrite(PIN_STEP, LOW);
+    coilPhase = (coilPhase + (dir > 0 ? 1 : 7)) % 8;
+    applyCoils();
 
     curPos += dir;
 
@@ -355,6 +383,18 @@ void stopPumpCycle() {
 }
 
 void pumpTick() {
+  // hitung pemakaian air (estimasi dari waktu pompa menyala)
+  static uint32_t lastSecMs = 0;
+  if (pumpOn) {
+    if ((uint32_t)(millis() - lastSecMs) >= 1000) {
+      lastSecMs += 1000;
+      usedSec++;
+      if (usedSec % 60 == 0) prefs.putUInt("usedSec", usedSec);
+    }
+  } else {
+    lastSecMs = millis();
+  }
+
   if (pumpCycle) {
     if ((int32_t)(millis() - pumpNextMs) >= 0) {
       if (pumpPhase == 1) {
@@ -456,10 +496,20 @@ bool readFloat(int pin) {
   return stable[idx];
 }
 
+uint8_t tankPct() {
+  if (usedSec >= TANK_FULL_SEC) return 0;
+  return (uint8_t)(100UL - (usedSec * 100UL / TANK_FULL_SEC));
+}
+
 void updateWater() {
   waterLowStable = readFloat(PIN_FLOAT);
-  if (HAS_WARN_FLOAT) waterWarnStable = readFloat(PIN_FLOAT_WARN);
-  else                waterWarnStable = waterLowStable;
+
+  if (HAS_WARN_FLOAT) {
+    waterWarnStable = readFloat(PIN_FLOAT_WARN) || waterLowStable;
+  } else {
+    // tanpa sensor kedua: kuning = estimasi sisa < 25 %
+    waterWarnStable = waterLowStable || (usedSec >= (TANK_FULL_SEC * 3UL / 4UL));
+  }
 
   digitalWrite(PIN_LED_R, waterLowStable ? HIGH : LOW);
   digitalWrite(PIN_LED_Y, (!waterLowStable && waterWarnStable) ? HIGH : LOW);
@@ -626,6 +676,8 @@ void handleStatus() {
   j += ",\"rowPhase\":"    + String((int)rowPhase);
   j += ",\"water\":"       + String(waterLowStable ? "true" : "false");
   j += ",\"waterWarn\":"   + String(waterWarnStable ? "true" : "false");
+  j += ",\"usedSec\":"     + String((unsigned long)usedSec);
+  j += ",\"tankPct\":"     + String((int)tankPct());
   j += ",\"ip\":\""   + WiFi.localIP().toString() + "\"";
   j += ",\"ap\":\""   + jsonEsc(apSsid) + "\"";
   j += ",\"ssid\":\"" + jsonEsc(staSsid) + "\"";
@@ -683,7 +735,6 @@ void handleHome() {
   jogStartMs  = millis();           // dipakai untuk timeout homing
   targetPos   = -1000000L;          // sentinel: turun sampai limit bawah
   dir         = -1;
-  digitalWrite(PIN_DIR, LOW);
   stepIntervalUs = spsToInterval(speedDown / 2);   // pelan saat homing
   lastStepUs  = micros();
   moving      = true;
@@ -882,6 +933,16 @@ void handleCal() {
   server.send(200, "application/json", "{\"ok\":true,\"max\":" + String((unsigned long)maxSteps) + "}");
 }
 
+void handleTank() {
+  if (server.hasArg("reset")) {
+    usedSec = 0;
+    prefs.putUInt("usedSec", 0);
+  }
+  server.send(200, "application/json",
+    "{\"ok\":true,\"usedSec\":" + String((unsigned long)usedSec) +
+    ",\"pct\":" + String((int)tankPct()) + "}");
+}
+
 /* ============================================================
    SETUP
    ============================================================ */
@@ -889,9 +950,10 @@ void setup() {
   Serial.begin(115200);
   delay(400);
 
-  pinMode(PIN_STEP, OUTPUT);
-  pinMode(PIN_DIR, OUTPUT);
-  pinMode(PIN_EN, OUTPUT);
+  pinMode(PIN_IN1, OUTPUT);
+  pinMode(PIN_IN2, OUTPUT);
+  pinMode(PIN_IN3, OUTPUT);
+  pinMode(PIN_IN4, OUTPUT);
   pinMode(PIN_PUMP, OUTPUT);
   pinMode(PIN_LIM_TOP, INPUT_PULLUP);
   pinMode(PIN_LIM_BOT, INPUT_PULLUP);
@@ -901,9 +963,8 @@ void setup() {
   pinMode(PIN_LED_R, OUTPUT);
   pinMode(PIN_BUZZER, OUTPUT);
 
-  digitalWrite(PIN_EN, HIGH);    // driver OFF dulu
+  releaseCoils();                // semua coil OFF dulu
   digitalWrite(PIN_PUMP, LOW);
-  digitalWrite(PIN_STEP, LOW);
   digitalWrite(PIN_LED_Y, LOW);
   digitalWrite(PIN_LED_R, LOW);
   digitalWrite(PIN_BUZZER, LOW);
@@ -947,6 +1008,7 @@ void setup() {
   server.on("/api/time",     handleTime);
   server.on("/api/cal",      handleCal);
   server.on("/api/timing",   handleTiming);
+  server.on("/api/tank",     handleTank);
 
   // captive portal: semua URL asing diarahkan ke dashboard
   server.onNotFound([]() {
@@ -1028,14 +1090,16 @@ void loop() {
   staTick();
   timeTick();
 
-  // jog otomatis berhenti kalau ketahan > 12 detik
-  if (mode == MODE_JOG && moving && (uint32_t)(millis() - jogStartMs) > 12000UL) {
+  // jog otomatis berhenti kalau ketahan > 60 detik (motor 5V lambat)
+  if (mode == MODE_JOG && moving && (uint32_t)(millis() - jogStartMs) > 60000UL) {
     stopMotor();
     mode = MODE_IDLE;
   }
 
-  // pengaman: homing tidak boleh jalan terus kalau limit switch tidak ada
-  if (mode == MODE_HOME && moving && (uint32_t)(millis() - jogStartMs) > 30000UL) {
+  // pengaman: homing tidak boleh jalan terus kalau limit switch tidak ada.
+  // batas = waktu tempuh penuh + 15 detik
+  uint32_t homeLimitMs = (uint32_t)((uint64_t)maxSteps * stepIntervalUs / 1000ULL) + 15000UL;
+  if (mode == MODE_HOME && moving && (uint32_t)(millis() - jogStartMs) > homeLimitMs) {
     stopMotor();
     curPos = 0;
     mode = MODE_IDLE;

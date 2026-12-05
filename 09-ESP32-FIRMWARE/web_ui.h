@@ -178,9 +178,11 @@ footer{text-align:center;font-size:10.5px;color:#94a3b8;padding:6px 0 0}
       <div class="hint" id="pumpHint">siap</div>
     </div>
     <div class="card stat">
-      <span class="lbl">Air</span>
-      <div class="val"><b id="waterState" style="font-size:19px">OK</b></div>
+      <span class="lbl">Air (estimasi)</span>
+      <div class="val"><b id="tankPct">100</b><i>%</i></div>
+      <div class="bar b2"><span id="tankBar"></span></div>
       <div class="hint" id="waterHint">level aman</div>
+      <button class="btn ghost" id="btnTankReset" style="margin-top:8px;width:100%;font-size:12px;padding:6px 8px">Tangki diisi penuh</button>
     </div>
   </section>
 
@@ -375,11 +377,14 @@ async function refresh(){
   $('pumpState').style.color = s.pump ? '#16a34a' : '';
   $('pumpHint').textContent = s.pump ? ('sisa ' + s.left + ' dtk') : 'siap';
 
-  // level air
+  // level air (estimasi dari waktu pompa)
   const low = !!s.water;
-  $('waterState').textContent = low ? 'RENDAH' : 'OK';
-  $('waterState').style.color = low ? '#dc2626' : '#16a34a';
-  $('waterHint').textContent = low ? 'isi ulang tangki' : 'level aman';
+  const tp = (s.tankPct === undefined) ? 100 : s.tankPct;
+  $('tankPct').textContent = tp;
+  $('tankPct').style.color = low ? '#dc2626' : (tp <= 25 ? '#d97706' : '#16a34a');
+  const tb = $('tankBar');
+  if(tb) tb.style.width = Math.max(0, Math.min(100, tp)) + '%';
+  $('waterHint').textContent = low ? 'AIR KRITIS · isi ulang' : (tp <= 25 ? 'sisa sedikit' : 'level aman');
 
   // badge run
   const rb = $('runBadge');
@@ -404,8 +409,8 @@ async function refresh(){
 
   // sinkron field kalibrasi (jangan timpa saat sedang diketik)
   const setIf = (id, val) => { const el = $(id); if(document.activeElement !== el) el.value = val; };
-  setIf('upSec',     +((s.upMs || 15000)/1000).toFixed(1));
-  setIf('downSec',   +((s.downMs || 12000)/1000).toFixed(1));
+  setIf('upSec',     +((s.upMs || 30000)/1000).toFixed(1));
+  setIf('downSec',   +((s.downMs || 28000)/1000).toFixed(1));
   setIf('dwellSec',  +((s.dwellMs || 400)/1000).toFixed(1));
   setIf('pumpOnSec', +((s.pumpOnMs || 5000)/1000).toFixed(1));
   setIf('pumpOffSec',+((s.pumpOffMs || 2000)/1000).toFixed(1));
@@ -482,6 +487,7 @@ document.querySelectorAll('[data-s]').forEach(b => {
 });
 $('btnPump').onclick = () => api('/api/pump?sec=' + ($('pumpSec').value || 10));
 $('btnPumpOff').onclick = () => api('/api/pump/off');
+$('btnTankReset').onclick = () => api('/api/tank?reset=1');
 
 /* ---------- run / stop ---------- */
 $('btnRun').onclick = async () => {

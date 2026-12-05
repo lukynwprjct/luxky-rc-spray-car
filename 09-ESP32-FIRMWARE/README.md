@@ -5,7 +5,7 @@ halaman web. ESP32 bikin hotspot sendiri, jadi bisa dipakai di lokasi mana pun
 tanpa perlu WiFi router.
 
 ```
-~/esp32/spraybot/
+09-ESP32-FIRMWARE/
 ├── spraybot.ino         <- sketch utama
 ├── web_ui.h             <- halaman dashboard (HTML/CSS/JS)
 ├── build.py             <- gabungkan jadi 1 file (untuk ArduinoDroid)
@@ -22,13 +22,14 @@ tanpa perlu WiFi router.
 |---|---|
 | Hotspot sendiri | SSID `SprayBot-XXXX`, password `spraybot123`, buka `192.168.4.1` |
 | Config WiFi dari web | Simpan SSID/password, ESP32 restart & connect otomatis |
-| Stepper naik/turun | Durasi naik & turun diatur dalam **detik** (0,5–600 s), bukan step/s |
+| Stepper naik/turun | ULN2003 + motor 5 V geared, durasi dalam **detik** (0,5–600 s) |
 | Kalibrasi | `Home` (cari titik nol) + `Set Max` + durasi naik/turun/jeda disimpan di NVS |
 | Pompa | Relay, siklus **nyala X detik / mati Y detik** bisa diatur |
 | RUN | Pompa + stepper jalan bersamaan, jumlah bolak-balik bisa diatur |
-| Mode Lahan | Aktif (semprot + nozzle gerak) ↔ jeda (pompa mati + nozzle diam), durasi per fase diatur |
+| Mode Lahan | Aktif (semprot + nozzle gerak) ↔ jeda (pompa mati + nozzle diam) |
 | DHT22 | Suhu & kelembapan tampil realtime |
-| Level air | Float switch NC: pompa mati otomatis, LED merah + buzzer saat kritis |
+| Level air | Float switch NC: pompa mati otomatis, LED merah + buzzer |
+| Estimasi tangki | Persentase dari lama pompa menyala, LED kuning saat sisa ≤ 25 % |
 | Riwayat | Tanggal, jam, durasi, suhu, kelembapan, tinggi — tersimpan di flash |
 | Jam | NTP otomatis kalau ada internet, atau sinkron dari jam HP |
 
@@ -36,21 +37,31 @@ tanpa perlu WiFi router.
 
 ## 2. Wiring
 
-### Stepper (driver A4988 / DRV8825)
+### Stepper 5 V geared + ULN2003
 
-| Driver | ESP32 |
+| ULN2003 | ESP32 | Kabel motor |
+|---|---|---|
+| IN1 | GPIO26 | biru |
+| IN2 | GPIO27 | pink |
+| IN3 | GPIO25 | kuning |
+| IN4 | GPIO14 | oranye |
+| COM / + | **5 V** (buck) | — |
+| GND | GND | — |
+
+- Motor **5 V**, bukan 12 V. Board ULN2003 diberi 5 V dari buck converter.
+- Jumper board ULN2003 harus **ON**.
+- Firmware memakai half-step 8 fase, lalu melepas coil setelah 0,9 detik diam.
+- Jangan cabut/colok motor saat daya nyala.
+
+Parameter motor:
+
+| Item | Nilai |
 |---|---|
-| STEP | GPIO26 |
-| DIR | GPIO27 |
-| EN | GPIO25 |
-| GND (logic) | GND |
-| VDD | 3V3 |
-| VMOT | +12V/24V adaptor |
-| GND (motor) | GND adaptor |
-
-Tambahkan **kapasitor 100 µF** antara VMOT dan GND dekat driver.
-Atur **Vref** driver sesuai arus motor (mis. NEMA17 1.5A → Vref ≈ 0.75V untuk A4988
-dengan Rs=0.1Ω). Jangan colok/lepas motor saat daya nyala.
+| Steps per putaran output | 512 (32 step × 1/16 gearing) |
+| Pulley GT2 20T | 40 mm per putaran |
+| Langkah 1200 mm | ±30 putaran = ±15.360 step |
+| Kecepatan aman | ≤ 800 step/detik (interval ≥ 1200 µs) |
+| Waktu tempuh penuh | ±30 detik (tergantung beban) |
 
 ### Limit switch (2 buah, NO)
 
@@ -67,7 +78,7 @@ Pakai `INPUT_PULLUP`, jadi tidak perlu resistor. Tekan = LOW.
 | Relay | ESP32 |
 |---|---|
 | IN | GPIO13 |
-| VCC | VIN / 5V |
+| VCC | 5V |
 | GND | GND |
 
 ### DHT22
@@ -82,8 +93,8 @@ Pakai `INPUT_PULLUP`, jadi tidak perlu resistor. Tekan = LOW.
 
 | Komponen | ESP32 |
 |---|---|
-| Float switch (NC) | GPIO18 → GND |
-| Float switch 15% (opsional) | GPIO19 → GND, set `HAS_WARN_FLOAT 1` |
+| Float switch (NC, reed vertikal) | GPIO18 → GND |
+| Float switch kedua (opsional) | GPIO19 → GND, set `HAS_WARN_FLOAT 1` |
 | LED kuning | GPIO21 → 220Ω → LED → GND |
 | LED merah | GPIO22 → 220Ω → LED → GND |
 | Buzzer aktif | GPIO23 → GND |
@@ -91,8 +102,12 @@ Pakai `INPUT_PULLUP`, jadi tidak perlu resistor. Tekan = LOW.
 `INPUT_PULLUP`: air cukup = LOW, air kritis = HIGH. Pompa mati otomatis saat kritis,
 LED merah nyala, buzzer beep. Pompa boleh nyala lagi setelah air di atas batas.
 
-> ⚠️ Sisi 220V relay/contactor **jangan disentuh** kalau belum paham listrik.
-> Pakai relay yang ratingnya di atas arus pompa, dan beri grounding.
+Satu float switch saja sudah cukup. LED kuning menyala dari **estimasi pemakaian**:
+tangki 5 L ÷ pompa 3 L/menit = 6000 detik. Setelah isi ulang, tekan
+**"Tangki diisi penuh"** di dashboard.
+
+> ⚠️ Relay 220 V **jangan disentuh** kalau belum paham listrik. Modul ini pakai
+> pompa DC 12 V, bukan 220 V.
 
 ---
 
@@ -102,12 +117,20 @@ LED merah nyala, buzzer beep. Pompa boleh nyala lagi setelah air di atas batas.
    `https://espressif.github.io/arduino-esp32/package_esp32_index.json`
 2. **Boards Manager** → install `esp32 by Espressif Systems`
 3. Pilih board **ESP32 Dev Module**, upload speed **921600**
-4. Upload `spraybot.ino`
+4. Upload salah satu:
+   - `dist/spraybot/spraybot.ino` (sudah satu file, tanpa `web_ui.h`), atau
+   - `spraybot.ino` + `web_ui.h` di folder yang sama
 
 > **Tidak perlu library tambahan.** Sensor DHT22 dibaca langsung (bit-bang),
 > jadi tidak butuh library Adafruit.
 
 Buka Serial Monitor 115200 untuk melihat IP.
+
+Kalau mengubah `spraybot.ino` atau `web_ui.h`, jalankan dulu:
+
+```bash
+python3 build.py
+```
 
 ---
 
@@ -117,12 +140,12 @@ Buka Serial Monitor 115200 untuk melihat IP.
 2. Buka browser → `http://192.168.4.1`.
 3. (Opsional) Di **Pengaturan WiFi**, isi SSID + password WiFi lokasi. Simpan →
    ESP32 restart, sekarang bisa diakses lewat WiFi lokasi juga.
-4. **Kalibrasi pertama kali:**
-   - Tekan **Home** → stepper turun sampai menyentuh limit bawah, posisi jadi 0.
+4. **Kalibrasi pertama kali** (wajib, karena step per mm beda tiap rakitan):
+   - Tekan **Home** → motor turun sampai menyentuh limit bawah, posisi jadi 0.
    - Tahan **▲ Naik** sampai tinggi maksimum yang diinginkan.
-   - Tekan **Set Max di sini** → tinggi itu jadi 100%.
+   - Tekan **Set Max di sini** → tinggi itu jadi 100 %.
 5. Isi **durasi naik penuh** dan **durasi turun penuh** (detik). Ini yang dipakai saat RUN,
-   bukan step/detik. Contoh: naik 15 s, turun 12 s.
+   bukan step/detik. Contoh untuk 1,2 m: naik **30 s**, turun **28 s**.
 6. Isi **jeda di ujung** (detik) supaya motor berhenti sebentar sebelum balik arah.
 7. Isi **pompa nyala** / **pompa mati** (detik) dan **jumlah bolak-balik**.
 8. Tekan **Simpan kalibrasi** → masuk NVS, tahan restart.
@@ -141,6 +164,10 @@ Buka Serial Monitor 115200 untuk melihat IP.
 
 Riwayat otomatis tercatat setiap kali menekan JALANKAN.
 
+> Motor 5 V geared ini **pelan dan torsinya kecil**. Kedua carriage harus
+> benar-benar seimbang. Kalau tidak seimbang, motor kehilangan langkah dan posisi
+> meleset — limit switch tetap menyelamatkan, tapi kalibrasi jadi tidak akurat.
+
 ---
 
 ## 5. API (buat integrasi)
@@ -148,7 +175,7 @@ Riwayat otomatis tercatat setiap kali menekan JALANKAN.
 ```
 GET /api/status
 GET /api/jog?d=up|down|stop
-GET /api/speed?up=1200&down=1500
+GET /api/speed?up=300&down=350
 GET /api/home
 GET /api/setmax
 GET /api/pump?sec=10
@@ -159,9 +186,10 @@ GET /api/logs
 GET /api/wifi?ssid=NAMA&pass=PASSWORD
 GET /api/forget
 GET /api/time?epoch=1700000000
-GET /api/cal?max=4000
-GET /api/timing?up=15&down=12&dwell=0.4&on=5&off=2&passes=1&active=30&gap=10&rows=0
+GET /api/cal?max=16000
+GET /api/timing?up=30&down=28&dwell=0.4&on=5&off=2&passes=1&active=30&gap=10&rows=0
 GET /api/row
+GET /api/tank?reset=1
 ```
 
 Contoh dari Termux:
@@ -170,7 +198,11 @@ Contoh dari Termux:
 curl "http://192.168.4.1/api/status"
 curl "http://192.168.4.1/api/run"
 curl "http://192.168.4.1/api/stop"
+curl "http://192.168.4.1/api/tank?reset=1"
 ```
+
+Field tambahan di `/api/status`: `usedSec` (detik pompa), `tankPct` (sisa %),
+`water` (float kritis), `waterWarn` (LED kuning).
 
 ---
 
@@ -190,22 +222,23 @@ Setelah firmware pertama masuk, update berikutnya tidak perlu colok USB:
 
 | Gejala | Penyebab / solusi |
 |---|---|
-| Motor tidak gerak, cuma getar | Vref driver kurang, atau kabel motor salah urutan |
-| Motor gerak tapi arah kebalik | Tukar `PIN_DIR` HIGH/LOW, atau balik 2 kabel motor |
+| Motor diam, cuma getar | kabel motor urutan salah, atau tegangan kurang dari 5 V |
+| Motor berputar tapi tidak mengangkat | carriage tidak seimbang / belt terlalu kencang — motor 5 V stall |
+| Motor gerak tapi arah kebalik | tukar IN1↔IN4, atau ubah arah di `startMove` |
+| Motor sangat lambat | normal untuk geared 5 V; naikkan durasi, jangan paksa kecepatan |
+| ULN2003 panas | board diberi 12 V — harus 5 V |
 | Home tidak berhenti | Limit switch tidak terbaca — cek wiring, harus LOW saat ditekan |
 | Suhu/kelembapan `--` | DHT22 salah pin / butuh pull-up 10k / kabel terlalu panjang |
 | Pompa nyala terus | Relay aktif LOW — ganti `digitalWrite` jadi terbalik |
 | Tidak bisa buka 192.168.4.1 | HP balik ke data seluler — matikan data, atau lupa jaringan lama |
+| Persentase tangki tidak turun | pompa tidak terdeteksi nyala — cek relay dan `pumpOn` di `/api/status` |
 | Jam salah | Tekan **Sinkron jam dari HP**, atau sambungkan ke WiFi berinternet |
-| Air RENDAH padahal penuh | float switch kebalik / kabel putus | cek continuity, balik posisi pelampung |
-| Pompa mati sendiri | float switch membaca kritis | isi air, cek kontak, cek debounce |
 
 ---
 
-## 8. Catatan teknis
+## 8. Catatan pengembangan
 
-- Gerak stepper **non-blocking**, jadi web tetap responsif saat motor jalan.
-- Kecepatan maksimal aman tergantung motor; mulai dari 800–1500 step/s.
-- Riwayat disimpan di `/log.csv` (LittleFS) dan dirotasi kalau lewat 200 KB.
-- Setelan (kecepatan, durasi, max step, WiFi) disimpan di NVS, tahan restart.
-- Belum ada: sensor level air, sensor arus, OTA update, kontrol multi-unit.
+- Belum ada: E-Stop di firmware, sensor jarak JSN-SR04T, solenoid otomatis,
+  water level load cell.
+- `HAS_WARN_FLOAT 1` mengaktifkan float switch kedua di GPIO19 untuk peringatan
+  level, menggantikan estimasi waktu.

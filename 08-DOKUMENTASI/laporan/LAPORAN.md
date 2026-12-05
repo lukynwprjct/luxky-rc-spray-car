@@ -115,12 +115,12 @@ Motor stepper adalah motor listrik yang berputar dalam langkah-langkah kecil (st
 | Bagian | Fungsi |
 |---|---|
 | Motor stepper | Mengubah pulsa listrik menjadi putaran bertahap |
-| Driver (TB6600) | Menguatkan sinyal dari ESP32 menjadi arus motor |
-| Sinyal STEP | Satu pulsa = satu langkah putaran |
-| Sinyal DIR | Menentukan arah putaran |
-| Sinyal EN | Mengaktifkan atau mematikan driver |
+| Driver (ULN2003) | Menguatkan sinyal ESP32 menjadi arus empat kumparan motor |
+| Sinyal IN1–IN4 | Urutan fase yang menentukan langkah dan arah putaran |
+| Half-step | Delapan fase per siklus sehingga gerakan lebih halus |
+| Gearing 1:16 | Memperbesar torsi dan memperlambat putaran output |
 
-Pada proyek ini motor stepper memutar *sprocket* yang menarik sabuk (*belt*). Sabuk dihubungkan ke dua carriage sehingga ketika satu carriage naik, carriage lainnya turun.
+Pada proyek ini motor stepper memutar *pulley* GT2 yang menarik sabuk (*belt*). Sabuk dihubungkan ke dua carriage sehingga ketika satu carriage naik, carriage lainnya turun.
 
 ## 2.3 ESP32
 
@@ -158,7 +158,7 @@ Limit switch adalah tombol mikro yang ditekan oleh bagian mekanik yang bergerak.
 Sistem terdiri dari tiga bagian:
 
 1. **Mekanik** — rangka, tangki, dua pilar, sabuk, dua carriage, dan nozzle.
-2. **Elektrik** — baterai 12 V, fuse, buck converter, ESP32, driver stepper, relay, pompa, dan solenoid.
+2. **Elektrik** — baterai 12 V, buck converter, ESP32, driver ULN2003, relay, pompa, dan solenoid.
 3. **Perangkat lunak** — firmware ESP32 dan halaman web untuk kalibrasi.
 
 ## 3.2 Spesifikasi Alat
@@ -168,12 +168,12 @@ Sistem terdiri dari tiga bagian:
 | Tinggi tanaman | 1–1,5 m |
 | Kapasitas tangki | 5 L |
 | Berat mobil RC | < 5 kg |
-| Berat modul (estimasi) | ± 14,6 kg termasuk air |
-| Motor penggerak | Stepper NEMA 23 + driver TB6600 |
+| Berat modul (estimasi) | ± 14,4 kg termasuk air |
+| Motor penggerak | Geared stepper 5 V 32-step 1/16 + driver ULN2003 |
 | Mekanisme | 2 pilar, sabuk, 2 carriage berlawanan arah |
 | Kontrol | ESP32, web melalui hotspot WiFi |
 | Daya | Baterai 12 V 5 Ah |
-| Pengaman | Limit switch atas/bawah, float switch, fuse 10 A |
+| Pengaman | Limit switch atas/bawah, float switch, E-stop |
 
 ## 3.3 Perancangan Mekanik
 
@@ -188,7 +188,7 @@ Sistem terdiri dari tiga bagian:
 Prinsip kerja mekanisme:
 
 1. Satu motor stepper berada di tengah rangka.
-2. Motor memutar sprocket bawah; sprocket atas berfungsi sebagai pembalik sabuk.
+2. Motor memutar pulley penggerak di bawah; pulley idler di atas membalik arah sabuk.
 3. Sabuk dihubungkan ke dua carriage.
 4. Ketika carriage kanan turun, carriage kiri naik. Sebaliknya.
 5. Kedua carriage dibuat **sama berat** agar saling menyeimbangkan sehingga tidak jatuh saat listrik mati.
@@ -201,14 +201,15 @@ Rangka dibuat dari hollow aluminium agar ringan. Modul diikat ke **chassis logam
 
 | Fungsi | GPIO | Keterangan |
 |---|---|---|
-| STEP driver | 26 | pulsa langkah |
-| DIR driver | 27 | arah putaran |
-| EN driver | 25 | aktif LOW |
+| ULN2003 IN1 | 26 | kabel biru motor |
+| ULN2003 IN2 | 27 | kabel pink motor |
+| ULN2003 IN3 | 25 | kabel kuning motor |
+| ULN2003 IN4 | 14 | kabel oranye motor |
 | Limit atas | 32 | INPUT_PULLUP |
 | Limit bawah | 33 | INPUT_PULLUP |
 | Relay pompa | 13 | aktif HIGH |
 | DHT22 | 4 | suhu dan kelembapan |
-| Float switch | 18 | NC, LOW = air cukup |
+| Float switch | 18 | NC, HIGH = air kritis |
 | LED kuning | 21 | indikator level |
 | LED merah | 22 | indikator kritis |
 | Buzzer | 23 | alarm air rendah |
@@ -216,10 +217,10 @@ Rangka dibuat dari hollow aluminium agar ringan. Modul diikat ke **chassis logam
 ### 3.4.2 Skema Daya
 
 ```text
-Baterai 12V ── fuse 10A ─┬── TB6600 ── stepper
-                         ├── relay ── pompa 12V
-                         ├── relay ── solenoid NC
-                         └── buck 12V→5V ── ESP32
+Baterai 12V ──┬── relay ── pompa 12V
+              ├── relay ── solenoid NC
+              └── buck 12V→5V ─┬── ESP32
+                                └── ULN2003 ── stepper 5V
 ```
 
 Semua titik GND disatukan (*star ground*). Dioda flyback dipasang paralel terbalik pada pompa dan solenoid untuk menahan tegangan kejut saat dimatikan.
@@ -295,14 +296,14 @@ Jumlah baris dapat diisi, atau diisi `0` agar berjalan terus sampai tombol STOP 
 
 | Kelompok | Jumlah item | Estimasi |
 |---|---|---|
-| Elektronik dan kontrol | 7 | Rp 570.000 |
-| Mekanik dan penggerak | 8 | Rp 1.200.000 |
-| Cairan dan semprot | 6 | Rp 580.000 |
-| Daya dan keamanan | 7 | Rp 400.000 |
-| Sensor | 4 | Rp 43.000 |
-| **Subtotal komponen** | **32** | **Rp 2.743.000** |
+| Elektronik dan kontrol | 6 | Rp 335.000 |
+| Mekanik dan penggerak | 8 | Rp 680.000 |
+| Cairan dan semprot | 7 | Rp 680.000 |
+| Daya dan keamanan | 3 | Rp 330.000 |
+| Sensor | 6 | Rp 158.000 |
+| **Subtotal komponen** | **30** | **Rp 2.183.000** |
 | Alat (jika belum punya) | — | ± Rp 400.000 |
-| **Total** | | **± Rp 3.143.000** |
+| **Total** | | **± Rp 2.583.000** |
 
 Rincian lengkap ada pada `07-BILL-OF-MATERIALS/bom.csv`. Harga bersifat estimasi dan dapat berubah.
 
@@ -315,15 +316,15 @@ Rincian lengkap ada pada `07-BILL-OF-MATERIALS/bom.csv`. Harga bersifat estimasi
 | Air 5 L | 5,0 |
 | Tangki dan fitting | 0,6 |
 | Rangka dan plat | 2,5 |
-| Tower, guide, sabuk, sprocket | 2,0 |
+| Tower, guide, sabuk, pulley | 1,8 |
 | Carriage, nozzle, selang | 0,8 |
 | Pompa | 0,9 |
 | Baterai 12 V 5 Ah | 1,5 |
 | Box elektronik | 0,7 |
 | Bracket dan baut | 0,6 |
-| **Total modul** | **± 14,6** |
+| **Total modul** | **± 14,4** |
 | Mobil RC | < 5 |
-| **Total berjalan** | **± 19,6** |
+| **Total berjalan** | **± 19,4** |
 
 Rasio beban terhadap mobil sekitar **3 : 1**. Beban ini berat, sehingga pengujian harus dilakukan bertahap: mulai dari 1 liter, lalu 2 liter, baru 5 liter.
 
@@ -345,17 +346,26 @@ Grip ban di rumput sekitar 0,5 g, artinya mobil dapat terguling sebelum ban seli
 
 ### 4.3.3 Torsi Pengangkat
 
-Beban carriage diperkirakan 30 N dengan jari-jari sprocket 20 mm:
+Kedua carriage dibuat sama berat, sehingga motor hanya melawan gesekan dan
+ketidakseimbangan, bukan seluruh berat carriage. Dengan asumsi gaya perlu
+5–10 N dan jari-jari pulley GT2 20T = 6,4 mm:
 
 ```text
-T = F × r = 30 × 0,02 = 0,6 Nm
+T = F × r = 10 × 0,0064 = 0,064 Nm
 ```
 
-| Motor | Torsi | Keterangan |
-|---|---|---|
-| NEMA 17 48 mm | ± 0,55 Nm | kurang, perlu reduksi |
-| NEMA 17 60 mm | ± 1,0 Nm | cukup, lebih ringan |
-| NEMA 23 | 1,2–3 Nm | sangat cukup, tetapi berat |
+Motor geared 5 V 32-step 1/16 memiliki torsi keluaran sekitar 0,04–0,08 Nm
+(tergantung datasheet pabrik):
+
+| Motor | Torsi | Gaya angkat di pulley 20T | Keterangan |
+|---|---|---|---|
+| Geared 5 V 1/16 | ± 0,04–0,08 Nm | ± 6–12 N (0,6–1,2 kg) | cukup **hanya jika** carriage seimbang |
+| NEMA 17 48 mm | ± 0,55 Nm | ± 86 N | cadangan besar, perlu driver A4988 |
+| NEMA 23 | 1,2–3 Nm | ± 190 N | berlebihan, berat |
+
+Kesimpulan: motor 5 V dipilih karena murah, ringan, dan mudah dipakai. Margin
+torsinya tipis. Jika pada pengujian carriage tidak terangkat atau kehilangan
+langkah, motor diganti NEMA 17 + driver A4988 tanpa mengubah mekanik.
 
 ### 4.3.4 Kekuatan Rangka
 
@@ -452,7 +462,7 @@ Kendala utama yang masih dihadapi adalah **ukuran mobil RC belum diukur secara p
 
 1. Espressif Systems. *ESP32 Series Datasheet*. https://www.espressif.com
 2. Arduino. *Arduino Language Reference*. https://www.arduino.cc/reference
-3. Toshiba. *TB6600 Stepper Motor Driver Datasheet*.
+3. Texas Instruments. *ULN2003 Darlington Transistor Array Datasheet*.
 4. Dokumentasi proyek LUXKY RC Spray Car. https://github.com/lukynwprjct/luxky-rc-spray-car
 
 <!--pagebreak-->

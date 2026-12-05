@@ -29,19 +29,19 @@ Ukuran final menunggu pengukuran mobil. Jangan potong besi sebelum parameter di 
 4. Cek Pilar 1 naik-turun tanpa macet di seluruh langkah.
 5. Setel kesejajaran guide — ini penyebab utama macet.
 
-## 4. Rantai / belt + sprocket
-1. Pasang sprocket bawah di poros motor.
-2. Pasang sprocket atas (idler) + bearing.
-3. Pasang rantai/belt, sambungkan.
+## 4. Belt GT2 + pulley
+1. Pasang pulley penggerak di poros motor.
+2. Pasang pulley idler di atas + bearing 608ZZ.
+3. Pasang belt GT2 6 mm, sambungkan ujungnya.
 4. Setel tensioner: cukup kencang, jangan sampai bearing berdengung.
-5. Pastikan jalur rantai tidak bergesekan dengan rangka.
+5. Pastikan jalur belt tidak bergesekan dengan rangka.
 
 ## 5. Stepper
-1. Pasang NEMA23/NEMA17 di dudukan.
-2. Coupler ke poros sprocket, kencangkan set screw.
-3. Pasang TB6600, set arus & microstep.
+1. Pasang geared stepper 5V di dudukan.
+2. Coupler ke poros pulley, kencangkan set screw.
+3. Pasang board ULN2003, beri 5 V dari buck (jangan 12 V).
 4. Tes putar pelan tanpa beban.
-5. Cek arah: perintah naik harus menaikkan Pilar 1; kalau kebalik, tukar DIR atau 2 kabel motor.
+5. Cek arah: perintah naik harus menaikkan Pilar 1; kalau kebalik, tukar IN1↔IN4.
 
 ## 6. Carriage + nozzle
 1. Pasang carriage ke guide.
@@ -59,7 +59,7 @@ Ukuran final menunggu pengukuran mobil. Jangan potong besi sebelum parameter di 
 
 ## 8. Elektronik
 1. Pasang box elektronik jauh dari air.
-2. Pasang ESP32, TB6600, buck, relay, fuse, terminal.
+2. Pasang ESP32, ULN2003, buck, relay, terminal.
 3. Ikuti `06-WIRING-DIAGRAM/wiring.md`.
 4. Pasang E-Stop di tempat mudah dijangkau.
 5. Rapikan kabel, beri label.
@@ -81,7 +81,7 @@ Ukuran final menunggu pengukuran mobil. Jangan potong besi sebelum parameter di 
 6. Catat durasi dan hasil di log.
 
 ## Checklist keselamatan
-- [ ] Fuse terpasang
+- [ ] Polaritas dan tegangan ULN2003 (5 V) dicek
 - [ ] E-Stop berfungsi
 - [ ] Tidak ada kabel terbuka
 - [ ] Selang tidak bocor

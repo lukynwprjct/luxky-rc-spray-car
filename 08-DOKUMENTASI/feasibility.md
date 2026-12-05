@@ -9,22 +9,22 @@ Semua angka = estimasi sampai mobil ditimbang/diukur. Tandai **ESTIMASI**.
 | Air 5 L | 5.0 |
 | Tangki HDPE 5 L + fitting | 0.6 |
 | Rangka hollow 20×20 + plat 2–3 mm | 2.5 |
-| Tower 2 pilar + guide + chain + sprocket | 2.0 |
+| Tower 2 pilar + guide + belt + pulley | 1.8 |
 | Carriage + nozzle + selang | 0.8 |
 | Pompa diaphragm 12V | 0.9 |
 | Baterai 12V 5Ah | 1.5 |
 | Box elektronik + ESP32 + driver | 0.7 |
 | Bracket + baut M5/M6 | 0.6 |
-| **Payload total** | **± 14.6** |
+| **Payload total** | **± 14.4** |
 | Mobil RC | < 5 |
-| **Total berjalan** | **± 19.6** |
+| **Total berjalan** | **± 19.4** |
 
 **Rasio payload : mobil ≈ 3 : 1.** Berat, tapi masih mungkin untuk chassis skala besar. Wajib uji bertahap.
 
 ### Rekomendasi pengurangan berat
 - Rangka aluminium 20×20 (bukan besi) → hemat ± 1,2 kg.
 - Baterai 12V 5Ah, bukan 7Ah → hemat 0.6 kg.
-- NEMA 17 0.55 Nm, bukan NEMA 23 → hemat ± 0.7 kg (lihat §4).
+- Geared stepper 5V 1:16, bukan NEMA 23 → hemat ± 0.9 kg (lihat §4).
 - Tangki 3 L untuk prototipe → hemat 2 kg.
 Target realistis prototipe: **± 12 kg payload, total ± 17 kg**.
 
@@ -59,17 +59,19 @@ Mitigasi wajib:
 
 ## 4. Torsi pengangkat
 
+Carriage seimbang, jadi motor hanya melawan gesekan + ketidakseimbangan.
+Asumsi gaya perlu 5–10 N, pulley GT2 20T radius 6.4 mm:
 ```
-Beban carriage + nozzle + gesekan + tarikan selang ≈ 30 N
-Sprocket pitch radius 20 mm → torsi = 30 × 0.02 = 0.6 Nm
+T = 10 × 0.0064 = 0.064 Nm
 ```
-| Motor | Torsi tahan | Verdict |
-|---|---|---|
-| NEMA 17 48mm | ± 0.55 Nm | marginal, pakai sprocket lebih kecil / reduksi |
-| NEMA 17 60mm | ± 1.0 Nm | cukup |
-| NEMA 23 | 1.2–3 Nm | sangat cukup, tapi berat |
+| Motor | Torsi tahan | Gaya di pulley | Verdict |
+|---|---|---|---|
+| Geared 5V 1:16 | ± 0.04–0.08 Nm | 6–12 N | cukup **hanya jika** carriage seimbang |
+| NEMA 17 48mm | ± 0.55 Nm | ± 86 N | cadangan besar (butuh A4988) |
+| NEMA 23 | 1.2–3 Nm | ± 190 N | berlebihan, berat |
 
-Rekomendasi: **NEMA 17 60mm (1.0 Nm)** untuk hemat berat. NEMA 23 hanya kalau carriage > 2 kg.
+Rekomendasi: mulai dengan geared 5V (murah, ringan). Kalau slip saat uji,
+ganti NEMA 17 + A4988 tanpa mengubah mekanik.
 
 ## 5. Kekuatan rangka (cek cepat)
 
@@ -92,12 +94,12 @@ Titik lemah bukan rangka, tapi:
 | Beban | Arus 12V |
 |---|---|
 | Pompa | 2–3 A |
-| Stepper NEMA 17 | 1.5 A |
+| Stepper 5V (lewat buck) | 0.15 A |
 | Solenoid | 0.8 A |
 | ESP32 + sensor | 0.3 A |
-| **Peak** | **± 5.6 A** |
+| **Peak** | **± 4.3 A** |
 
-- Fuse utama 10 A.
+- Tanpa fuse (keputusan pengguna); risiko korsleting ditanggung — pasang fuse blade 10 A bila memungkinkan.
 - Baterai 12V 5Ah → ± 50–60 menit pemakaian campur.
 - Pompa start butuh arus lonjakan: tambah kapasitor 1000 µF di rail 12V.
 - Buck 5V terpisah untuk ESP32.
@@ -109,7 +111,7 @@ Titik lemah bukan rangka, tapi:
 | Rangka 5 L | ✅ layak |
 | Beban chassis | ⚠️ uji bertahap, reinforcement mounting |
 | Terguling | ⚠️ risiko nyata, wajib mode transport + jalan pelan |
-| Torsi | ✅ cukup |
+| Torsi | ⚠️ cukup jika carriage seimbang, margin tipis |
 | Daya | ✅ cukup |
 | 30 L | ❌ tidak layak on-board |
 

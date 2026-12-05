@@ -1,5 +1,9 @@
 # LUXKY Spray Module — Rencana Proyek (v2)
 
+> **Dokumen historis.** Angka di sini (TB6600, NEMA, rantai, fuse, 3 L) sudah
+> diganti. Acuan terbaru: `README.md`, `07-BILL-OF-MATERIALS/bom.csv`,
+> `06-WIRING-DIAGRAM/wiring.md`, dan `08-DOKUMENTASI/laporan/laporan.pdf`.
+
 Kolaborasi: SIJA SMK 11 (elektronik, firmware, web) + Agribisnis SMK 1 (agronomi, kalibrasi, uji lapangan)
 
 > **Perubahan v2:** mobil RC sudah jadi dan sudah bisa di-remote. Proyek sekarang **hanya modul semprot** yang dipasang ke mobil tersebut. Item body, rangka, roda, motor drive, dan RC transmitter dihapus dari BOM.
