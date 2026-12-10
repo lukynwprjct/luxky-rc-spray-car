@@ -739,12 +739,13 @@ uint32_t intervalForDuration(uint32_t ms) {
    SIMPAN / MUAT SETTING
    ============================================================ */
 void saveSettings() {
-  prefs.putUInt("maxSteps", maxSteps);
-  prefs.putUInt("speedUp", speedUp);
-  prefs.putUInt("speedDown", speedDown);
+  // key "V2": motor diganti NEMA 17, kalibrasi lama (geared 5V) tidak valid
+  prefs.putUInt("maxStepsV2", maxSteps);
+  prefs.putUInt("speedUpV2", speedUp);
+  prefs.putUInt("speedDownV2", speedDown);
   prefs.putUInt("pumpSec", pumpSec);
-  prefs.putUInt("upMs", upMs);
-  prefs.putUInt("downMs", downMs);
+  prefs.putUInt("upMsV2", upMs);
+  prefs.putUInt("downMsV2", downMs);
   prefs.putUInt("dwellMs", dwellMs);
   prefs.putUInt("pumpOnMs", pumpOnMs);
   prefs.putUInt("pumpOffMs", pumpOffMs);
@@ -757,12 +758,12 @@ void saveSettings() {
 
 void loadSettings() {
   prefs.begin("spraybot", false);
-  maxSteps  = prefs.getUInt("maxSteps", 48000);
-  speedUp   = prefs.getUInt("speedUp", 1200);
-  speedDown = prefs.getUInt("speedDown", 1500);
+  maxSteps  = prefs.getUInt("maxStepsV2", 48000);
+  speedUp   = prefs.getUInt("speedUpV2", 1200);
+  speedDown = prefs.getUInt("speedDownV2", 1500);
   pumpSec   = prefs.getUInt("pumpSec", 10);
-  upMs      = prefs.getUInt("upMs", 40000);
-  downMs    = prefs.getUInt("downMs", 38000);
+  upMs      = prefs.getUInt("upMsV2", 40000);
+  downMs    = prefs.getUInt("downMsV2", 38000);
   dwellMs   = prefs.getUInt("dwellMs", 400);
   pumpOnMs  = prefs.getUInt("pumpOnMs", 5000);
   pumpOffMs = prefs.getUInt("pumpOffMs", 2000);

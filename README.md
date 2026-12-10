@@ -16,7 +16,7 @@ Modul penyemprot tanaman untuk mobil RC yang sudah ada. Mobil asli tidak diubah;
 ## Status
 - [x] Struktur proyek
 - [x] Analisis kelayakan beban
-- [x] BOM awal
+- [x] BOM + RAB siap cetak (31 item, Rp 2.329.000)
 - [x] CAD parametrik (OpenSCAD)
 - [x] Gambar teknik SVG (sudah digenerate)
 - [x] Diagram wiring
@@ -37,7 +37,7 @@ LUXKY-RC-SPRAY-CAR/
 ├── 04-GAMBAR-TEKNIK/      SVG teknik + generator
 ├── 05-CAD-SOURCE/         luxky_spray_car.scad (parametrik)
 ├── 06-WIRING-DIAGRAM/     wiring.md
-├── 07-BILL-OF-MATERIALS/  bom.csv + bom.md + bom-komponen.png
+├── 07-BILL-OF-MATERIALS/  bom.csv + RAB (.docx/.pdf) + katalog komponen
 ├── 08-DOKUMENTASI/        feasibility.md, assembly.md, laporan/ (PDF laporan sekolah)
 └── 09-ESP32-FIRMWARE/     firmware ESP32 + panduan upload
 ```
