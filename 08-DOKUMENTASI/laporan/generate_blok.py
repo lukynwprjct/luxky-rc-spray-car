@@ -25,8 +25,8 @@ BOXES = [
     box(C1, R1, "HP / Laptop", "browser", "#2563eb"),
     box(C2, R1, "ESP32", "web server + kontrol", "#0f766e"),
     box(C1, R2, "Baterai 12V SLA", "5 Ah", "#b45309"),
-    box(C2, R2, "ULN2003", "driver 4 kanal", "#4f46e5"),
-    box(C3, R2, "Geared stepper 5V", "32 step · 1:16", "#4f46e5"),
+    box(C2, R2, "A4988", "driver STEP/DIR", "#4f46e5"),
+    box(C3, R2, "NEMA 17 4401", "12 V · 1,7 A · 1/8", "#4f46e5"),
     box(C1, R3, "Buck 12V-5V", "3 A", "#b45309"),
     box(C2, R3, "Relay pompa", "12V", "#0891b2"),
     box(C3, R3, "Belt GT2 + 2 carriage", "nozzle naik / turun", "#4f46e5"),
@@ -44,7 +44,7 @@ EDGES = [
 
     (f"M340,379 L390,379 L390,99 L430,99", "#94a3b8", False, "5V", (398, 450)),
 
-    (f"M570,138 L570,200", "#94a3b8", False, "IN1–IN4", (578, 175)),
+    (f"M570,138 L570,200", "#94a3b8", False, "STEP/DIR/EN", (578, 175)),
 
     (f"M710,239 L800,239", "#94a3b8", False, "4 kabel", (755, 228)),
 

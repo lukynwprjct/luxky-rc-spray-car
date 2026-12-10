@@ -249,10 +249,10 @@ def bom_table():
         rows = [r for r in csv.DictReader(f) if r.get("no")]
     total = 0
     parts = ['<table><thead><tr>',
-             '<th>No</th><th>Nama komponen</th><th>Jml</th><th>Spesifikasi</th><th>Harga</th>',
+             '<th>No</th><th>Nama komponen</th><th>Jml</th><th>Spesifikasi</th><th>Jumlah (Rp)</th>',
              '</tr></thead><tbody>']
     for r in rows:
-        harga = int(r["estimasi_harga"] or 0)
+        harga = int(r["total"] or 0)
         total += harga
         parts.append(
             f'<tr><td>{r["no"]}</td><td>{inline(r["nama"])}</td><td>{r["jumlah"]}</td>'

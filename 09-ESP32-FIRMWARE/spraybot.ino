@@ -27,11 +27,11 @@
 #include "web_ui.h"
 
 /* ---------------- PIN ---------------- */
-// Driver ULN2003 (board 4 kanal). Motor: geared stepper 5V 32-step 1/16.
-#define PIN_IN1       26   // kabel biru   ULN2003 IN1
-#define PIN_IN2       27   // kabel pink   ULN2003 IN2
-#define PIN_IN3       25   // kabel kuning ULN2003 IN3
-#define PIN_IN4       14   // kabel oranye ULN2003 IN4
+// Driver A4988 (STEP/DIR). Motor: NEMA 17 4401, 12 V 1.7 A, 200 step/putaran.
+// Mikrostep diset lewat jumper fisik di modul: MS1=H, MS2=H, MS3=L -> 1/8.
+#define PIN_STEP      26   // pulsa langkah  -> A4988 STEP
+#define PIN_DIR       27   // arah putar     -> A4988 DIR
+#define PIN_EN        25   // enable, aktif LOW -> A4988 EN
 #define PIN_LIM_TOP   32   // limit switch atas  (NO ke GND)
 #define PIN_LIM_BOT   33   // limit switch bawah (NO ke GND)
 #define PIN_PUMP      13   // relay pompa
@@ -44,19 +44,15 @@
 
 #define HAS_WARN_FLOAT 0   // 1 = ada sensor float kedua (opsional)
 
-// urutan half-step ULN2003: IN1..IN4
-const uint8_t COIL_PIN[4] = { PIN_IN1, PIN_IN2, PIN_IN3, PIN_IN4 };
-const uint8_t COIL_SEQ[8][4] = {
-  {1,0,0,0}, {1,1,0,0}, {0,1,0,0}, {0,1,1,0},
-  {0,0,1,0}, {0,0,1,1}, {0,0,0,1}, {1,0,0,1}
-};
+// A4988: lebar pulsa STEP minimal 1 us, pakai 5 us supaya aman.
+#define STEP_PULSE_US  5UL
+// interval tercepat 150 us = 6.666 step/detik (batas aman ESP32 + digitalWrite)
+#define MOTOR_MIN_US   150UL
+// motor dimatikan (EN HIGH) kalau diam lebih dari ini -> tidak panas, tidak buang arus
+#define EN_IDLE_MS     900UL
 
-// batas kecepatan aman motor 5V geared. Lebih cepat dari ini = motor stall.
-#define MOTOR_MIN_US   2000UL
-
-// kapasitas tangki: 5 L / 3 L per menit = 100 menit pompa
-#define TANK_FULL_SEC  6000UL
-#define COIL_HOLD_MS   5000UL   // lama tes 1 fase dari web
+// kapasitas tangki: 5 L / 3 L per menit = 100 detik pompa penuh
+#define TANK_FULL_SEC  100UL
 
 /* ---------------- KONSTANTA ---------------- */
 #define AP_PASS        "spraybot123"
@@ -70,9 +66,11 @@ WebServer   server(80);
 DNSServer   dns;
 
 // setting (tersimpan di NVS)
-uint32_t maxSteps   = 16000;    // total langkah dari bawah ke atas
-uint32_t speedUp    = 300;    // step/detik jog manual naik
-uint32_t speedDown  = 350;    // step/detik jog manual turun
+// 1/8 mikrostep + pulley GT2 20T = 1600 step/putaran = 40 step/mm
+// 1200 mm langkah penuh -> 48.000 step
+uint32_t maxSteps   = 48000;
+uint32_t speedUp    = 1200;     // step/detik jog manual naik
+uint32_t speedDown  = 1500;     // step/detik jog manual turun
 uint32_t pumpSec    = 10;      // durasi tes pompa manual (detik)
 
 // kalibrasi durasi (semua diatur dari web, disimpan NVS)
@@ -100,8 +98,6 @@ bool     motorEnabled = false;
 uint32_t stepIntervalUs = 800;
 uint32_t lastStepUs = 0;
 uint32_t lastMoveMs = 0;
-uint8_t  coilPhase  = 0;
-uint32_t coilHoldUntil = 0;
 
 enum : uint8_t { MODE_IDLE, MODE_JOG, MODE_HOME, MODE_SWEEP };
 uint8_t  mode        = MODE_IDLE;
@@ -175,8 +171,8 @@ String jsonEsc(const String& s) {
 }
 
 uint32_t spsToInterval(uint32_t sps) {
-  if (sps < 50)  sps = 50;
-  if (sps > 800) sps = 800;              // maks 800 step/detik (motor 5V)
+  if (sps < 50)   sps = 50;
+  if (sps > 6000) sps = 6000;            // maks 6.666 step/detik (NEMA 17)
   uint32_t us = 1000000UL / sps;
   if (us < MOTOR_MIN_US) us = MOTOR_MIN_US;
   return us;
@@ -214,12 +210,12 @@ void saveSettings() {
 
 void loadSettings() {
   prefs.begin("spraybot", false);
-  maxSteps  = prefs.getUInt("maxSteps", 16000);
-  speedUp   = prefs.getUInt("speedUp", 300);
-  speedDown = prefs.getUInt("speedDown", 350);
+  maxSteps  = prefs.getUInt("maxSteps", 48000);
+  speedUp   = prefs.getUInt("speedUp", 1200);
+  speedDown = prefs.getUInt("speedDown", 1500);
   pumpSec   = prefs.getUInt("pumpSec", 10);
-  upMs      = prefs.getUInt("upMs", 35000);
-  downMs    = prefs.getUInt("downMs", 32000);
+  upMs      = prefs.getUInt("upMs", 40000);
+  downMs    = prefs.getUInt("downMs", 38000);
   dwellMs   = prefs.getUInt("dwellMs", 400);
   pumpOnMs  = prefs.getUInt("pumpOnMs", 5000);
   pumpOffMs = prefs.getUInt("pumpOffMs", 2000);
@@ -247,22 +243,16 @@ void onArrive();
 void stopPumpCycle();
 
 /* ============================================================
-   MOTOR STEPPER (non-blocking)
+   MOTOR STEPPER (non-blocking, driver A4988 STEP/DIR)
    ============================================================ */
-void applyCoils() {
-  for (uint8_t i = 0; i < 4; i++)
-    digitalWrite(COIL_PIN[i], COIL_SEQ[coilPhase][i] ? HIGH : LOW);
-}
-
-void releaseCoils() {
-  for (uint8_t i = 0; i < 4; i++) digitalWrite(COIL_PIN[i], LOW);
-}
-
 void motorEnable(bool en) {
   if (en == motorEnabled) return;
   motorEnabled = en;
-  if (en) applyCoils();
-  else    releaseCoils();       // coil dilepas supaya ULN2003 tidak panas
+  if (en) {
+    digitalWrite(PIN_EN, LOW);          // A4988 EN aktif LOW = driver hidup
+  } else {
+    digitalWrite(PIN_EN, HIGH);         // driver mati = coil bebas, tidak panas
+  }
 }
 
 void stopMotor() {
@@ -316,23 +306,19 @@ void startMove(long target, uint32_t intervalUs) {
 
   dir = (targetPos > curPos) ? 1 : -1;
 
-  coilHoldUntil  = 0;
+  digitalWrite(PIN_DIR, dir > 0 ? HIGH : LOW);
   stepIntervalUs = intervalUs;
+  digitalWrite(PIN_EN, LOW);
+  motorEnabled   = true;
   lastStepUs     = micros();
   moving         = true;
   lastMoveMs     = millis();
-  motorEnable(true);
 }
 
 void motionTick() {
   if (!moving) {
-    if (motorEnabled) {
-      if (coilHoldUntil) {
-        if ((int32_t)(millis() - coilHoldUntil) >= 0) { coilHoldUntil = 0; motorEnable(false); }
-      } else if ((uint32_t)(millis() - lastMoveMs) > 900) {
-        motorEnable(false);
-      }
-    }
+    if (motorEnabled && (uint32_t)(millis() - lastMoveMs) > EN_IDLE_MS)
+      motorEnable(false);
     return;
   }
 
@@ -346,8 +332,10 @@ void motionTick() {
   if ((uint32_t)(now - lastStepUs) >= stepIntervalUs) {
     lastStepUs += stepIntervalUs;
 
-    coilPhase = (coilPhase + (dir > 0 ? 1 : 7)) % 8;
-    applyCoils();
+    // satu pulsa STEP: HIGH -> tunggu 5 us -> LOW
+    digitalWrite(PIN_STEP, HIGH);
+    delayMicroseconds(STEP_PULSE_US);
+    digitalWrite(PIN_STEP, LOW);
 
     curPos += dir;
 
@@ -689,8 +677,7 @@ void handleStatus() {
   j += ",\"tankPct\":"     + String((int)tankPct());
   j += ",\"limTop\":"      + String(digitalRead(PIN_LIM_TOP) == LOW ? "true" : "false");
   j += ",\"limBot\":"      + String(digitalRead(PIN_LIM_BOT) == LOW ? "true" : "false");
-  j += ",\"coilOn\":"      + String(motorEnabled ? "true" : "false");
-  j += ",\"coilPhase\":"   + String((int)coilPhase);
+  j += ",\"motorOn\":"    + String(motorEnabled ? "true" : "false");
   j += ",\"ip\":\""   + WiFi.localIP().toString() + "\"";
   j += ",\"ap\":\""   + jsonEsc(apSsid) + "\"";
   j += ",\"ssid\":\"" + jsonEsc(staSsid) + "\"";
@@ -745,15 +732,16 @@ void handleSpeed() {
 void handleHome() {
   if (mode == MODE_SWEEP) { server.send(409, "application/json", "{\"ok\":false}"); return; }
   mode        = MODE_HOME;
-  coilHoldUntil = 0;
   jogStartMs  = millis();           // dipakai untuk timeout homing
   targetPos   = -1000000L;          // sentinel: turun sampai limit bawah
   dir         = -1;
   stepIntervalUs = spsToInterval(speedDown / 2);   // pelan saat homing
+  digitalWrite(PIN_DIR, LOW);       // dir turun
   lastStepUs  = micros();
   moving      = true;
   lastMoveMs  = millis();
-  motorEnable(true);
+  motorEnabled = true;
+  digitalWrite(PIN_EN, LOW);
   server.send(200, "application/json", "{\"ok\":true}");
 }
 
@@ -947,27 +935,40 @@ void handleCal() {
   server.send(200, "application/json", "{\"ok\":true,\"max\":" + String((unsigned long)maxSteps) + "}");
 }
 
-void handleCoil() {
-  // tes manual 1 fase (0..7) selama 5 detik. Berguna saat motor tidak berputar.
-  if (server.hasArg("off")) {
-    coilHoldUntil = 0;
-    motorEnable(false);
-    server.send(200, "application/json", "{\"ok\":true,\"coilOn\":false}");
+void handleStep() {
+  // tes driver/motor: gerak n step ke arah d, kecepatan sps step/detik.
+  // contoh: /api/step?n=800&d=1&sps=800  -> naik 800 step
+  //         /api/step?stop=1              -> stop
+  if (server.hasArg("stop")) {
+    stopMotor();
+    mode = MODE_IDLE;
+    server.send(200, "application/json", "{\"ok\":true,\"stop\":true}");
     return;
   }
-  int n = server.arg("n").toInt();
-  if (n < 0 || n > 7) {
-    server.send(400, "application/json", "{\"ok\":false,\"msg\":\"n harus 0..7\"}");
+  if (mode == MODE_SWEEP || rowMode) {
+    server.send(409, "application/json", "{\"ok\":false,\"msg\":\"sedang running\"}");
     return;
   }
-  stopMotor();
-  mode          = MODE_IDLE;
-  coilPhase     = (uint8_t)n;
-  motorEnabled  = true;
-  applyCoils();
-  coilHoldUntil = millis() + COIL_HOLD_MS;
-  lastMoveMs    = millis();
-  server.send(200, "application/json", "{\"ok\":true,\"phase\":" + String(n) + "}");
+  long n = server.hasArg("n") ? server.arg("n").toInt() : 400;
+  if (n < 1) n = 1;
+  if (n > 200000L) n = 200000L;
+  int d = server.hasArg("d") ? server.arg("d").toInt() : 1;
+  int sps = server.hasArg("sps") ? server.arg("sps").toInt() : 800;
+
+  long target = curPos + (d >= 0 ? n : -n);
+  if (target < 0) target = 0;
+  if (target > (long)maxSteps) target = (long)maxSteps;
+  if (target == curPos) {
+    server.send(409, "application/json", "{\"ok\":false,\"msg\":\"sudah di ujung\"}");
+    return;
+  }
+
+  mode       = MODE_JOG;
+  jogStartMs = millis();
+  startMove(target, spsToInterval((uint32_t)sps));
+  server.send(200, "application/json",
+    "{\"ok\":true,\"from\":" + String(curPos) + ",\"to\":" + String(target) +
+    ",\"sps\":" + String(sps) + "}");
 }
 
 void handleTank() {
@@ -987,10 +988,9 @@ void setup() {
   Serial.begin(115200);
   delay(400);
 
-  pinMode(PIN_IN1, OUTPUT);
-  pinMode(PIN_IN2, OUTPUT);
-  pinMode(PIN_IN3, OUTPUT);
-  pinMode(PIN_IN4, OUTPUT);
+  pinMode(PIN_STEP, OUTPUT);
+  pinMode(PIN_DIR, OUTPUT);
+  pinMode(PIN_EN, OUTPUT);
   pinMode(PIN_PUMP, OUTPUT);
   pinMode(PIN_LIM_TOP, INPUT_PULLUP);
   pinMode(PIN_LIM_BOT, INPUT_PULLUP);
@@ -1000,7 +1000,9 @@ void setup() {
   pinMode(PIN_LED_R, OUTPUT);
   pinMode(PIN_BUZZER, OUTPUT);
 
-  releaseCoils();                // semua coil OFF dulu
+  digitalWrite(PIN_EN, HIGH);     // driver OFF dulu (EN aktif LOW)
+  digitalWrite(PIN_STEP, LOW);
+  digitalWrite(PIN_DIR, LOW);
   digitalWrite(PIN_PUMP, LOW);
   digitalWrite(PIN_LED_Y, LOW);
   digitalWrite(PIN_LED_R, LOW);
@@ -1045,7 +1047,7 @@ void setup() {
   server.on("/api/time",     handleTime);
   server.on("/api/cal",      handleCal);
   server.on("/api/timing",   handleTiming);
-  server.on("/api/coil",     handleCoil);
+  server.on("/api/step",     handleStep);
   server.on("/api/tank",     handleTank);
 
   // captive portal: semua URL asing diarahkan ke dashboard
@@ -1128,8 +1130,8 @@ void loop() {
   staTick();
   timeTick();
 
-  // jog otomatis berhenti kalau ketahan > 60 detik (motor 5V lambat)
-  if (mode == MODE_JOG && moving && (uint32_t)(millis() - jogStartMs) > 60000UL) {
+  // jog otomatis berhenti kalau ketahan > 180 detik (langkah penuh bisa 40 detik)
+  if (mode == MODE_JOG && moving && (uint32_t)(millis() - jogStartMs) > 180000UL) {
     stopMotor();
     mode = MODE_IDLE;
   }

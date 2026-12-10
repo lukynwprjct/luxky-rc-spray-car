@@ -1,11 +1,11 @@
 no,nama,jumlah,spesifikasi,ukuran,material,fungsi,estimasi_harga,total
 1,ESP32 DevKit,1,Type-C 30 pin,-,PCB,kontrol utama,80000,80000
-2,Driver ULN2003,1,board 4 kanal + kabel,-,PCB,driver stepper 5V,15000,15000
-3,Geared stepper,1,5V 32-step 1/16,-,logam,penggerak belt,45000,45000
-4,Pulley GT2 20T,2,6mm bore 5mm,-,aluminium,penarik belt,40000,40000
+2,Driver A4988,1,modul STEP/DIR 2A + heatsink,-,PCB,driver motor NEMA 17,35000,35000
+3,Motor NEMA 17 4401,1,12V 1.7A 0.42Nm 42mm,-,logam,penggerak belt,165000,165000
+4,Pulley GT2 20T,2,6mm bore 5mm,-,aluminium,penarik belt,20000,40000
 5,Belt GT2,1,6mm lebar 2m,-,karet,transmisi angkat,45000,45000
-6,Bearing 608ZZ,2,8x22x7mm,-,baja,dudukan poros pulley,20000,20000
-7,Linear rail,2,MGN12 300mm,-,baja,guide carriage,200000,200000
+6,Bearing 608ZZ,2,8x22x7mm,-,baja,dudukan poros pulley,10000,20000
+7,Linear rail,2,MGN12 300mm,-,baja,guide carriage,100000,200000
 8,Hollow,1,20x20x1.2mm 6m,-,aluminium,rangka utama,150000,150000
 9,Plat,1,2-3mm 1x1m,-,besi,plat dudukan,80000,80000
 10,Tangki air,1,5L + fitting,200x150x200mm,HDPE,tampung cairan,80000,80000
@@ -13,8 +13,8 @@ no,nama,jumlah,spesifikasi,ukuran,material,fungsi,estimasi_harga,total
 12,Filter air,1,inline 1/2,-,plastik,saring kotoran,50000,50000
 13,Regulator + gauge,1,0-8 bar,-,kuningan,atur tekanan,100000,100000
 14,Solenoid valve,1,NC 12V 1/2,-,kuningan,buka tutup aliran,120000,120000
-15,Nozzle sprayer,2,adjustable mist,-,kuningan,semprot,80000,80000
-16,Limit switch,2,micro NO,-,plastik,batas atas bawah,40000,40000
+15,Nozzle sprayer,2,adjustable mist,-,kuningan,semprot,40000,80000
+16,Limit switch,2,micro NO,-,plastik,batas atas bawah,20000,40000
 17,Sensor jarak,1,JSN-SR04T waterproof,-,PCB,deteksi tinggi tanaman,80000,80000
 18,Baterai,1,12V 5Ah,-,SLA/daya,sumber daya,250000,250000
 19,Buck converter,1,12V-5V 3A,-,PCB,daya ESP32 + stepper,40000,40000
@@ -26,7 +26,8 @@ no,nama,jumlah,spesifikasi,ukuran,material,fungsi,estimasi_harga,total
 25,Selang + fitting,1,1/2 inci 3m,-,kombinasi,jalur cairan,100000,100000
 26,Bracket + baut,1,M5/M6 set,-,besi,monting,100000,100000
 27,Float switch,1,reed vertikal PP,-,plastik,level air kritis,25000,25000
-28,LED 5mm,2,kuning + merah,-,plastik,indikator level,3000,3000
-29,Resistor,2,220 ohm 1/4W,-,karbon,batas arus LED,2000,2000
+28,LED 5mm,2,kuning + merah,-,plastik,indikator level,1500,3000
+29,Resistor,2,220 ohm 1/4W,-,karbon,batas arus LED,1000,2000
 30,Buzzer,1,aktif 5V,-,plastik,alarm air rendah,8000,8000
-,,,,,,,,2183000
+31,Kapasitor elektrolit,2,100uF 25V,-,elektrolit,antiripple driver,3000,6000
+,,,,,,,,2329000

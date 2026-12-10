@@ -115,10 +115,12 @@ Motor stepper adalah motor listrik yang berputar dalam langkah-langkah kecil (st
 | Bagian | Fungsi |
 |---|---|
 | Motor stepper | Mengubah pulsa listrik menjadi putaran bertahap |
-| Driver (ULN2003) | Menguatkan sinyal ESP32 menjadi arus empat kumparan motor |
-| Sinyal IN1–IN4 | Urutan fase yang menentukan langkah dan arah putaran |
-| Half-step | Delapan fase per siklus sehingga gerakan lebih halus |
-| Gearing 1:16 | Memperbesar torsi dan memperlambat putaran output |
+| Driver (A4988) | Menguatkan sinyal STEP/DIR ESP32 menjadi arus kumparan motor (hingga 2 A) |
+| Sinyal STEP | Satu pulsa = satu langkah; frekuensi pulsa menentukan kecepatan |
+| Sinyal DIR | Menentukan arah putaran (naik atau turun) |
+| Sinyal EN | Menghidupkan/mematikan driver agar motor tidak panas saat diam |
+| Mikrostep 1/8 | 1600 langkah per putaran sehingga gerakan lebih halus |
+| Pulley GT2 20T | 40 mm gerak linier per putaran (40 langkah/mm) |
 
 Pada proyek ini motor stepper memutar *pulley* GT2 yang menarik sabuk (*belt*). Sabuk dihubungkan ke dua carriage sehingga ketika satu carriage naik, carriage lainnya turun.
 
@@ -158,7 +160,7 @@ Limit switch adalah tombol mikro yang ditekan oleh bagian mekanik yang bergerak.
 Sistem terdiri dari tiga bagian:
 
 1. **Mekanik** — rangka, tangki, dua pilar, sabuk, dua carriage, dan nozzle.
-2. **Elektrik** — baterai 12 V, buck converter, ESP32, driver ULN2003, relay, pompa, dan solenoid.
+2. **Elektrik** — baterai 12 V, buck converter, ESP32, driver A4988, relay, pompa, dan solenoid.
 3. **Perangkat lunak** — firmware ESP32 dan halaman web untuk kalibrasi.
 
 ## 3.2 Spesifikasi Alat
@@ -169,7 +171,7 @@ Sistem terdiri dari tiga bagian:
 | Kapasitas tangki | 5 L |
 | Berat mobil RC | < 5 kg |
 | Berat modul (estimasi) | ± 14,4 kg termasuk air |
-| Motor penggerak | Geared stepper 5 V 32-step 1/16 + driver ULN2003 |
+| Motor penggerak | NEMA 17 tipe 4401, 12 V 1,7 A (0,42 Nm) + driver A4988 |
 | Mekanisme | 2 pilar, sabuk, 2 carriage berlawanan arah |
 | Kontrol | ESP32, web melalui hotspot WiFi |
 | Daya | Baterai 12 V 5 Ah |
@@ -201,10 +203,10 @@ Rangka dibuat dari hollow aluminium agar ringan. Modul diikat ke **chassis logam
 
 | Fungsi | GPIO | Keterangan |
 |---|---|---|
-| ULN2003 IN1 | 26 | kabel biru motor |
-| ULN2003 IN2 | 27 | kabel pink motor |
-| ULN2003 IN3 | 25 | kabel kuning motor |
-| ULN2003 IN4 | 14 | kabel oranye motor |
+| A4988 STEP | 26 | pulsa langkah |
+| A4988 DIR | 27 | arah putar |
+| A4988 EN | 25 | aktif LOW (driver hidup) |
+| A4988 MS1/MS2/MS3 | jumper | H/H/L = mikrostep 1/8 |
 | Limit atas | 32 | INPUT_PULLUP |
 | Limit bawah | 33 | INPUT_PULLUP |
 | Relay pompa | 13 | aktif HIGH |
@@ -219,8 +221,8 @@ Rangka dibuat dari hollow aluminium agar ringan. Modul diikat ke **chassis logam
 ```text
 Baterai 12V ──┬── relay ── pompa 12V
               ├── relay ── solenoid NC
-              └── buck 12V→5V ─┬── ESP32
-                                └── ULN2003 ── stepper 5V
+              ├── A4988 VMOT + kapasitor 100uF ── NEMA 17
+              └── buck 12V→5V ── ESP32 ── STEP/DIR/EN ── A4988
 ```
 
 Semua titik GND disatukan (*star ground*). Dioda flyback dipasang paralel terbalik pada pompa dan solenoid untuk menahan tegangan kejut saat dimatikan.
@@ -354,18 +356,26 @@ ketidakseimbangan, bukan seluruh berat carriage. Dengan asumsi gaya perlu
 T = F × r = 10 × 0,0064 = 0,064 Nm
 ```
 
-Motor geared 5 V 32-step 1/16 memiliki torsi keluaran sekitar 0,04–0,08 Nm
-(tergantung datasheet pabrik):
+Motor NEMA 17 tipe 4401 memiliki torsi tahan (holding torque) sekitar 0,42 Nm.
+Dengan pulley yang sama, gaya angkat yang tersedia:
+
+```text
+F = T / r = 0,42 / 0,0064 ≈ 65 N  (≈ 6,6 kg)
+```
 
 | Motor | Torsi | Gaya angkat di pulley 20T | Keterangan |
 |---|---|---|---|
-| Geared 5 V 1/16 | ± 0,04–0,08 Nm | ± 6–12 N (0,6–1,2 kg) | cukup **hanya jika** carriage seimbang |
-| NEMA 17 48 mm | ± 0,55 Nm | ± 86 N | cadangan besar, perlu driver A4988 |
-| NEMA 23 | 1,2–3 Nm | ± 190 N | berlebihan, berat |
+| Geared 5 V 1/16 | ± 0,04–0,08 Nm | ± 6–12 N | margin tipis, tidak dipakai |
+| **NEMA 17 4401 1,7 A** | **± 0,42 Nm** | **± 65 N** | **dipakai, driver A4988** |
+| NEMA 17 48 mm 0,55 Nm | ± 0,55 Nm | ± 86 N | alternatif lebih kuat |
+| NEMA 23 | 1,2–3 Nm | ± 190–470 N | berlebihan, berat |
 
-Kesimpulan: motor 5 V dipilih karena murah, ringan, dan mudah dipakai. Margin
-torsinya tipis. Jika pada pengujian carriage tidak terangkat atau kehilangan
-langkah, motor diganti NEMA 17 + driver A4988 tanpa mengubah mekanik.
+Kesimpulan: NEMA 17 4401 dipilih karena torsi 0,42 Nm memberikan cadangan
+lebih dari 5× terhadap kebutuhan (± 12 N untuk dua carriage dan nozzle), dengan
+berat motor hanya ± 0,35 kg. Arus driver disetel pada Vref 0,5–0,68 V
+(± 1,25–1,7 A); pada 1,25 A torsi masih ± 0,31 Nm (± 48 N), tetap jauh di atas
+kebutuhan. Rancangan awal memakai geared stepper 5 V, tetapi margin torsinya
+terlalu tipis sehingga diganti sebelum pembelian.
 
 ### 4.3.4 Kekuatan Rangka
 
@@ -383,15 +393,22 @@ Dengan percepatan 3 g, tegangan menjadi ± 42 MPa dan *safety factor* turun menj
 
 | Beban | Arus 12 V |
 |---|---|
-| Pompa | 2–3 A |
-| Stepper 5 V (lewat buck) | 0,15 A |
+| Pompa diaphragm | 1,2–1,8 A |
+| Motor stepper NEMA 17 (saat bergerak) | 1,2–1,7 A |
+| Motor stepper (diam, EN mati) | 0 A |
 | Solenoid | 0,8 A |
-| ESP32 dan sensor | 0,3 A |
-| **Arus puncak** | **± 4,3 A** |
+| ESP32, relay, dan sensor | 0,3 A |
+| **Arus puncak** | **± 4,5 A** |
+
+Driver A4988 wajib disetel pada Vref 0,5–0,68 V agar arus motor tidak melebihi
+1,7 A. Tanpa penyetelan, driver menarik arus penuh dan cepat panas. Saat motor
+diam lebih dari 0,9 detik, firmware mematikan pin EN sehingga konsumsi turun
+mendekati nol.
 
 Tanpa fuse, arus hubung singkat tidak dibatasi. Baterai 12 V 5 Ah secara teori
-bertahan ± 70–100 menit dengan pompa menyala terus, tetapi pemakaian campuran
-dan penuaan baterai membuat angka nyata sekitar 45–70 menit.
+bertahan ± 1,5 jam pada beban rata-rata 3,3 A, tetapi pemakaian campuran dan
+penuaan baterai membuat angka nyata sekitar 45–60 menit. Untuk pemakaian lebih
+lama disarankan baterai 12 V 7 Ah.
 
 <!--pagebreak-->
 
@@ -464,7 +481,8 @@ Kendala utama yang masih dihadapi adalah **ukuran mobil RC belum diukur secara p
 
 1. Espressif Systems. *ESP32 Series Datasheet*. https://www.espressif.com
 2. Arduino. *Arduino Language Reference*. https://www.arduino.cc/reference
-3. Texas Instruments. *ULN2003 Darlington Transistor Array Datasheet*.
+3. Allegro MicroSystems. *A4988 DMOS Microstepping Driver Datasheet*.
+4. StepperOnline. *NEMA 17 Bipolar Stepper Motor 42×42 mm, 1,7 A*. https://www.omc-stepperonline.com
 4. Dokumentasi proyek LUXKY RC Spray Car. https://github.com/lukynwprjct/luxky-rc-spray-car
 
 <!--pagebreak-->

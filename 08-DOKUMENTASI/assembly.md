@@ -37,9 +37,9 @@ Ukuran final menunggu pengukuran mobil. Jangan potong besi sebelum parameter di 
 5. Pastikan jalur belt tidak bergesekan dengan rangka.
 
 ## 5. Stepper
-1. Pasang geared stepper 5V di dudukan.
+1. Pasang motor NEMA 17 4401 di dudukan (4 baut M3).
 2. Coupler ke poros pulley, kencangkan set screw.
-3. Pasang board ULN2003, beri 5 V dari buck (jangan 12 V).
+3. Pasang board A4988: VMOT 12 V + kapasitor 100 µF, VDD 3V3, set Vref 0,5 V.
 4. Tes putar pelan tanpa beban.
 5. Cek arah: perintah naik harus menaikkan Pilar 1; kalau kebalik, tukar IN1↔IN4.
 
@@ -59,7 +59,7 @@ Ukuran final menunggu pengukuran mobil. Jangan potong besi sebelum parameter di 
 
 ## 8. Elektronik
 1. Pasang box elektronik jauh dari air.
-2. Pasang ESP32, ULN2003, buck, relay, terminal.
+2. Pasang ESP32, A4988, buck, relay, terminal.
 3. Ikuti `06-WIRING-DIAGRAM/wiring.md`.
 4. Pasang E-Stop di tempat mudah dijangkau.
 5. Rapikan kabel, beri label.
@@ -81,7 +81,7 @@ Ukuran final menunggu pengukuran mobil. Jangan potong besi sebelum parameter di 
 6. Catat durasi dan hasil di log.
 
 ## Checklist keselamatan
-- [ ] Polaritas dan tegangan ULN2003 (5 V) dicek
+- [ ] A4988: VMOT 12 V, VDD 3V3, Vref 0,5 V, kapasitor 100 µF terpasang
 - [ ] E-Stop berfungsi
 - [ ] Tidak ada kabel terbuka
 - [ ] Selang tidak bocor

@@ -6,10 +6,10 @@ Pin di bawah **sama persis dengan firmware** `09-ESP32-FIRMWARE/spraybot.ino`.
 
 | Fungsi | GPIO | Mode | Catatan |
 |---|---|---|---|
-| ULN2003 IN1 | 26 | output | kabel biru motor |
-| ULN2003 IN2 | 27 | output | kabel pink motor |
-| ULN2003 IN3 | 25 | output | kabel kuning motor |
-| ULN2003 IN4 | 14 | output | kabel oranye motor |
+| A4988 STEP | 26 | output | pulsa langkah |
+| A4988 DIR | 27 | output | arah putar |
+| A4988 EN | 25 | output | aktif LOW |
+| (cadangan) | 14 | — | bebas, tidak dipakai |
 | Limit atas | 32 | INPUT_PULLUP | NO ke GND, tekan = LOW |
 | Limit bawah | 33 | INPUT_PULLUP | NO ke GND, tekan = LOW |
 | Relay pompa | 13 | output | aktif HIGH |
@@ -22,23 +22,37 @@ Pin di bawah **sama persis dengan firmware** `09-ESP32-FIRMWARE/spraybot.ino`.
 
 Jangan pakai GPIO 6–11 (flash), 0/2/12/15 (strapping saat boot), 34–39 (input-only, tanpa pull-up internal).
 
-## 2. Stepper + ULN2003
+## 2. Motor NEMA 17 4401 + driver A4988
 
 ```
-              ULN2003                Motor 5V geared
-ESP32 26 ──── IN1 ────────────────── biru
-ESP32 27 ──── IN2 ────────────────── pink
-ESP32 25 ──── IN3 ────────────────── kuning
-ESP32 14 ──── IN4 ────────────────── oranye
-              COM / + ────── +5V buck
-              −  ─────────── GND
+                  A4988                     NEMA 17 4401
+ESP32 26 ──────── STEP
+ESP32 27 ──────── DIR
+ESP32 25 ──────── EN  (aktif LOW)
+ESP32 3V3 ─────── VDD
+ESP32 GND ─────── GND (logika)
+                  VMOT ────── +12V baterai
+                  GND  ────── GND baterai
+                  ┌── 100µF / 25V ──┐   (antara VMOT dan GND, dekat modul)
+                  1A ── kumparan A (1–3 Ω)
+                  1B ── kumparan A
+                  2A ── kumparan B
+                  2B ── kumparan B
+                  MS1 ── HIGH
+                  MS2 ── HIGH
+                  MS3 ── LOW        (mikrostep 1/8)
+                  RESET ── SLEEP ── HIGH
 ```
 
-- Board ULN2003 diberi **5 V** dari buck converter, bukan 12 V. Motor 5 V akan panas dan cepat rusak kalau 12 V.
-- Jumper ON/OFF di board harus **ON**.
-- Urutan kabel motor mengikuti urutan IN1–IN4. Kalau arah putar terbalik, tukar posisi IN1↔IN4 atau ubah `dir` di firmware.
-- Motor **tidak boleh dicabut/dicolok saat daya menyala** — ULN2003 bisa rusak.
-- Firmware memakai **half-step 8 fase** dan melepas coil setelah 0,9 detik diam, supaya driver tidak panas.
+- **Vref wajib disetel**: `Vref = I × 0,4` (Rsense 0,05 Ω). 1,7 A → 0,68 V.
+  Mulai dari **0,50 V** (±1,25 A), naikkan hanya bila motor slip.
+- **Kapasitor 100 µF** antara VMOT dan GND wajib ada — tanpa ini driver sering mati saat motor start.
+- **Heatsink** wajib. A4988 tanpa pendingin pada 1,7 A akan overheat.
+- Urutan kabel motor: cari pasangan dengan multimeter (kontinu ±1–3 Ω). Satu pasangan ke
+  1A/1B, pasangan lain ke 2A/2B. Kalau arah terbalik, tukar salah satu pasangan.
+- Motor **tidak boleh dicabut/dicolok saat daya menyala** — driver langsung rusak.
+- Firmware: 1 pulsa = 1 langkah (1/8 mikrostep = 1600 step/putaran), pin EN dimatikan
+  otomatis 0,9 detik setelah motor berhenti supaya tidak panas.
 
 ## 3. Limit switch
 
@@ -77,7 +91,7 @@ GPIO18 ──── float switch (NC) ──── GND
 ### Estimasi persentase
 
 Karena hanya ada satu float switch, persentase dihitung dari **lama pompa menyala**:
-tangki 5 L ÷ 3 L/menit = 100 menit = 6000 detik.
+tangki 5 L ÷ 3 L/menit = 100 detik pompa penuh.
 
 - Sisa > 25 % → LED kuning mati.
 - Sisa ≤ 25 % → LED kuning nyala.
@@ -107,8 +121,9 @@ Float switch memutus coil relay, bukan arus pompa.
 ```
 Baterai 12V ──┬── Relay pompa ── Pompa 12V
               ├── Relay solenoid ── Solenoid NC 12V
+              ├── A4988 VMOT ── NEMA 17 (1,7 A)
               └── Buck 12V→5V ──┬── ESP32 (5V/VIN)
-                                  └── ULN2003 (5V)
+                                  └── VDD A4988 (3V3 juga boleh)
 GND semua titik disatukan (star ground).
 Dioda flyback di pompa & solenoid.
 Kapasitor 1000 µF di rail 12V dekat pompa.
@@ -125,7 +140,7 @@ pasang **fuse blade 10 A** langsung di kabel positif baterai, crimp, dibungkus h
 ## 8. Cek sebelum nyala
 
 1. Polaritas baterai.
-2. ULN2003 diberi 5 V (bukan 12 V).
+2. A4988: VMOT = 12 V, VDD = 3V3, kapasitor 100 µF terpasang, Vref ≈ 0,5 V.
 3. Kabel motor terpasang sebelum daya dinyalakan.
 4. Tidak ada kabel motor/pompa yang pendek.
 5. Uji pakai air, bukan pestisida.

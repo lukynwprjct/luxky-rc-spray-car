@@ -24,7 +24,7 @@ Semua angka = estimasi sampai mobil ditimbang/diukur. Tandai **ESTIMASI**.
 ### Rekomendasi pengurangan berat
 - Rangka aluminium 20×20 (bukan besi) → hemat ± 1,2 kg.
 - Baterai 12V 5Ah, bukan 7Ah → hemat 0.6 kg.
-- Geared stepper 5V 1:16, bukan NEMA 23 → hemat ± 0.9 kg (lihat §4).
+- NEMA 17 4401 (0,35 kg), bukan NEMA 23 → hemat ± 0.9 kg (lihat §4).
 - Tangki 3 L untuk prototipe → hemat 2 kg.
 Target realistis prototipe: **± 12 kg payload, total ± 17 kg**.
 
@@ -66,12 +66,12 @@ T = 10 × 0.0064 = 0.064 Nm
 ```
 | Motor | Torsi tahan | Gaya di pulley | Verdict |
 |---|---|---|---|
-| Geared 5V 1:16 | ± 0.04–0.08 Nm | 6–12 N | cukup **hanya jika** carriage seimbang |
-| NEMA 17 48mm | ± 0.55 Nm | ± 86 N | cadangan besar (butuh A4988) |
+| NEMA 17 4401 | ± 0.42 Nm | ± 65 N | **dipakai**, driver A4988 |
+| Geared 5V 1:16 | ± 0.04–0.08 Nm | 6–12 N | margin tipis, ditolak |
 | NEMA 23 | 1.2–3 Nm | ± 190 N | berlebihan, berat |
 
-Rekomendasi: mulai dengan geared 5V (murah, ringan). Kalau slip saat uji,
-ganti NEMA 17 + A4988 tanpa mengubah mekanik.
+Keputusan final: NEMA 17 4401 + A4988. Torsi 0,42 Nm memberi cadangan >5×
+terhadap kebutuhan ± 12 N, dan beratnya masih wajar (± 0,35 kg).
 
 ## 5. Kekuatan rangka (cek cepat)
 

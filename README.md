@@ -9,7 +9,7 @@ Modul penyemprot tanaman untuk mobil RC yang sudah ada. Mobil asli tidak diubah;
 | Berat mobil RC | < 5 kg |
 | Tangki | **5 L (5 kg air)** |
 | Mekanisme | 2 pilar sejajar, belt GT2, 2 carriage berlawanan arah (1 stepper di tengah) |
-| Motor | Geared stepper 5 V 32-step 1/16 + driver ULN2003 |
+| Motor | NEMA 17 4401 12 V 1,7 A (0,42 Nm) + driver A4988 |
 | Kontrol | ESP32, web UI (hotspot + WiFi), mode lahan |
 | Baterai | 12V |
 
