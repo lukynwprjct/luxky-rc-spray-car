@@ -353,9 +353,9 @@ footer{text-align:center;font-size:10.5px;color:var(--faint);padding:2px 0 8px}
       <svg class="gauge" viewBox="0 0 220 132" aria-hidden="true">
         <defs>
           <linearGradient id="gaugeGrad" x1="0" x2="1">
-            <stop offset="0" stop-color="var(--accent2)"/>
+            <stop offset="0" style="stop-color:var(--accent2)"/>
             <stop offset=".55" stop-color="#ffffff"/>
-            <stop offset="1" stop-color="var(--coral)"/>
+            <stop offset="1" style="stop-color:var(--coral)"/>
           </linearGradient>
         </defs>
         <g id="gaugeTicks" stroke="#ffffff" stroke-width="2" stroke-linecap="round"></g>
@@ -401,8 +401,8 @@ footer{text-align:center;font-size:10.5px;color:var(--faint);padding:2px 0 8px}
       </div>
       <div class="water">
         <svg class="donut" viewBox="0 0 120 120" aria-hidden="true">
-          <circle cx="60" cy="60" r="50" fill="none" stroke="var(--well)" stroke-width="14"/>
-          <circle id="waterArc" cx="60" cy="60" r="50" fill="none" stroke="var(--accent)" stroke-width="14"
+          <circle cx="60" cy="60" r="50" fill="none" stroke-width="14" style="stroke:var(--well)"/>
+          <circle id="waterArc" cx="60" cy="60" r="50" fill="none" stroke-width="14" style="stroke:var(--accent)"
                   stroke-linecap="round" transform="rotate(-90 60 60)"
                   stroke-dasharray="314.16" stroke-dashoffset="0"/>
         </svg>
@@ -814,7 +814,7 @@ function drawWater(p, low, crit) {
   if (arc) {
     arc.setAttribute('stroke-dasharray', DONUT_LEN.toFixed(2));
     arc.setAttribute('stroke-dashoffset', (DONUT_LEN * (1 - v / 100)).toFixed(2));
-    arc.setAttribute('stroke', crit ? 'var(--bad)' : (low ? 'var(--warn)' : 'var(--accent)'));
+    if (arc.style) arc.style.stroke = crit ? 'var(--bad)' : (low ? 'var(--warn)' : 'var(--accent)');
   }
   $('waterPct').textContent = Math.round(v);
   $('waterBar').style.width = v + '%';
