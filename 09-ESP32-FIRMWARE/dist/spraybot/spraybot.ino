@@ -599,8 +599,12 @@ setInterval(() => { if(Date.now() - lastLog > 8000){ lastLog = Date.now(); loadL
 
 #define HAS_WARN_FLOAT 0   // 1 = ada sensor float kedua (opsional)
 
-// A4988: lebar pulsa STEP minimal 1 us, pakai 5 us supaya aman.
-#define STEP_PULSE_US  5UL
+/* Lebar pulsa STEP.
+   A4988 / DRV8825 : cukup 2-5 us
+   TB6600 / opto  : opto-coupler lambat, 5 us sering TIDAK terbaca
+                    -> gejala: motor bergetar/dengung tapi tidak berputar.
+   Pakai 20 us: aman untuk semua driver, masih muat di 6.666 step/detik. */
+#define STEP_PULSE_US  20UL
 // interval tercepat 150 us = 6.666 step/detik (batas aman ESP32 + digitalWrite)
 #define MOTOR_MIN_US   150UL
 // motor dimatikan (EN HIGH) kalau diam lebih dari ini -> tidak panas, tidak buang arus
