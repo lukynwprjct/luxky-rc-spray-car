@@ -61,6 +61,26 @@ Modul hitam bertuliskan *Microstep Driver* dengan terminal **ENA± / DIR± / PUL
 Tidak ada potensiometer — arus dan mikrostep disetel lewat DIP switch.
 
 
+
+### Wiring final (berlaku sekarang)
+
+`cara-pasang-6.png` = acuan tunggal, sesuai firmware (`EN_LEVEL_ON HIGH`,
+common cathode, ENA tidak dipakai):
+
+| Terminal driver | Sambung ke |
+|---|---|
+| PUL+ | GPIO26 |
+| DIR+ | GPIO27 |
+| PUL− dan DIR− | GND ESP32 (disatukan) |
+| ENA+, ENA− | kosong |
+| VCC | +14,5 V PSU (12–24 V) |
+| GND | − PSU |
+| A+ / A− | satu kumparan motor |
+| B+ / B− | kumparan motor lainnya |
+
+Gambar `cara-pasang-1..3` adalah versi LAMA (common anode, memakai ENA dan
+pin 5V) — jangan dipakai lagi.
+
 ### Gambar panduan (untuk pemula)
 
 | File | Isi |
