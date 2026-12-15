@@ -64,6 +64,15 @@ h1{font-size:16px;margin:0;font-weight:650;letter-spacing:-.2px}
 .bar.b2 span{background:linear-gradient(90deg,#60a5fa,#2563eb)}
 .bar.b3 span{background:linear-gradient(90deg,#fbbf24,#d97706)}
 .hint{font-size:11px;color:var(--muted);margin-top:6px}
+/* toast: umpan balik instan supaya tombol terasa "nyaut" */
+#toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,24px);
+  background:#0f172a;color:#fff;font-size:13px;font-weight:500;
+  padding:11px 16px;border-radius:12px;box-shadow:0 10px 30px -8px rgba(15,23,42,.55);
+  opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;
+  max-width:88vw;text-align:center;z-index:99}
+#toast.on{opacity:.96;transform:translate(-50%,0)}
+#toast.warn{background:#b45309}
+#toast.err{background:#b91c1c}
 .mono{font-variant-numeric:tabular-nums}
 
 /* ---------- gauge ---------- */
@@ -207,12 +216,12 @@ footer{text-align:center;font-size:10.5px;color:#94a3b8;padding:6px 0 0}
 
     <label class="field">
       <span>Durasi naik penuh (detik)</span>
-      <input type="number" id="upSec" min="0.5" max="600" step="0.5" inputmode="decimal" value="15">
+      <input type="number" id="upSec" min="0.5" max="600" step="0.5" inputmode="decimal" value="40">
     </label>
 
     <label class="field">
       <span>Durasi turun penuh (detik)</span>
-      <input type="number" id="downSec" min="0.5" max="600" step="0.5" inputmode="decimal" value="12">
+      <input type="number" id="downSec" min="0.5" max="600" step="0.5" inputmode="decimal" value="38">
     </label>
 
     <label class="field">
@@ -242,7 +251,7 @@ footer{text-align:center;font-size:10.5px;color:#94a3b8;padding:6px 0 0}
       <input type="number" id="passes" min="1" max="99" step="1" inputmode="numeric" value="1">
     </label>
     <button class="btn primary" id="btnSaveTiming" style="width:100%;margin-top:6px">Simpan kalibrasi</button>
-    <p class="hint" id="timingHint">Naik 15s · turun 12s · pompa 5s/2s · 1 pass</p>
+    <p class="hint" id="timingHint">Naik 40s · turun 38s · pompa 5s/2s · 1 pass</p>
 
     <div style="height:14px"></div>
     <label class="field">
@@ -334,22 +343,56 @@ footer{text-align:center;font-size:10.5px;color:#94a3b8;padding:6px 0 0}
 
   <footer>SprayBot · ESP32 · v1.0</footer>
 </div>
+<div id="toast"></div>
 
 <script>
 const $ = id => document.getElementById(id);
 let lastLog = 0, busyRun = false;
+const dirty = new Set();            // field yang sudah diubah, belum disimpan
+document.addEventListener('input', e => {
+  const t = e.target;
+  if(t && t.tagName === 'INPUT' && t.id) dirty.add(t.id);
+});
 
-function api(path){
-  return fetch(path, {cache:'no-store'}).then(r => r.json()).catch(() => null);
+/* Setiap permintaan dibatasi 5 detik. Dulu, satu permintaan yang menggantung
+   (misal ESP32 sibuk menggerakkan motor) membuat seluruh halaman membeku. */
+function api(path, ms){
+  const lim = ms || 5000;
+  const ac  = ('AbortController' in window) ? new AbortController() : null;
+  const t   = ac ? setTimeout(() => ac.abort(), lim) : null;
+  const opt = {cache:'no-store'};
+  if(ac) opt.signal = ac.signal;
+  return fetch(path, opt)
+    .then(r => r.json())
+    .catch(() => null)
+    .finally(() => { if(t) clearTimeout(t); });
+}
+
+/* cmd(): perintah dari tombol. Selama masih ada perintah berjalan, polling
+   status dilewati supaya tidak berebut satu-satunya koneksi ke ESP32
+   (dulu inilah yang membuat tombol terasa lambat / tidak nyaut). */
+let cmdBusy = 0;
+function cmd(path, ms){
+  cmdBusy++;
+  return api(path, ms || 8000).finally(() => { cmdBusy--; });
+}
+
+/* toast singkat: 'ok' | 'warn' | 'err' */
+let toastTimer = null;
+function toast(msg, kind){
+  const el = $('toast');
+  if(!el) return;
+  el.textContent = msg;
+  el.className = 'on' + (kind ? ' ' + kind : '');
+  if(toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = ''; }, 2200);
 }
 function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
 function pct(v){ return clamp(v,0,100) + '%'; }
 
 function setBar(id, v){ $(id).style.width = pct(v); }
 
-async function refresh(){
-  const s = await api('/api/status');
-  if(!s) return;
+function applyStatus(s){
 
   $('temp').textContent = (s.temp === null) ? '--' : s.temp.toFixed(1);
   $('hum').textContent  = (s.hum === null)  ? '--' : Math.round(s.hum);
@@ -407,10 +450,18 @@ async function refresh(){
   $('staBadge').textContent = s.sta ? 'online' : 'offline';
   $('staBadge').className = 'badge' + (s.sta ? ' act' : '');
 
-  // sinkron field kalibrasi (jangan timpa saat sedang diketik)
-  const setIf = (id, val) => { const el = $(id); if(document.activeElement !== el) el.value = val; };
-  setIf('upSec',     +((s.upMs || 30000)/1000).toFixed(1));
-  setIf('downSec',   +((s.downMs || 28000)/1000).toFixed(1));
+  // Sinkron field kalibrasi. Jangan timpa kalau:
+  //  - sedang diketik, atau
+  //  - sudah diubah tapi belum disimpan (dulu angka "berubah sendiri").
+  const setIf = (id, val) => {
+    const el = $(id);
+    if(!el) return;
+    if(document.activeElement === el) return;
+    if(dirty.has(id)) return;
+    if(String(el.value) !== String(val)) el.value = val;
+  };
+  setIf('upSec',     +((s.upMs || 40000)/1000).toFixed(1));
+  setIf('downSec',   +((s.downMs || 38000)/1000).toFixed(1));
   setIf('dwellSec',  +((s.dwellMs || 400)/1000).toFixed(1));
   setIf('pumpOnSec', +((s.pumpOnMs || 5000)/1000).toFixed(1));
   setIf('pumpOffSec',+((s.pumpOffMs || 2000)/1000).toFixed(1));
@@ -420,12 +471,19 @@ async function refresh(){
   setIf('rowCount',     s.rows || 0);
   if(!window.__pumpInit){ $('pumpSec').value = s.pumpSec; window.__pumpInit = 1; }
 
-  $('timingHint').textContent =
-    'Naik ' + ((s.upMs||15000)/1000) + 's · turun ' + ((s.downMs||12000)/1000) +
-    's · pompa ' + ((s.pumpOnMs||5000)/1000) + 's/' + ((s.pumpOffMs||2000)/1000) +
-    's · ' + (s.passes||1) + ' pass';
+  // pakai durasi EFEKTIF (setelah dibatasi kecepatan maksimum motor),
+  // supaya angka yang tampil = angka yang benar-benar terjadi
+  const sec = ms => (Math.round(ms/100) / 10);
+  const efU = s.effUpMs   || s.upMs   || 40000;
+  const efD = s.effDownMs || s.downMs || 38000;
+  let ket = 'Naik ' + sec(efU) + 's · turun ' + sec(efD) +
+            's · pompa ' + sec(s.pumpOnMs||5000) + 's/' + sec(s.pumpOffMs||2000) +
+            's · ' + (s.passes||1) + ' pass';
+  if(efU > (s.upMs||40000) + 300 || efD > (s.downMs||38000) + 300)
+    ket += '  (dibatasi kecepatan motor)';
+  $('timingHint').textContent = ket;
   $('runHint').textContent =
-    'Naik ' + ((s.upMs||15000)/1000) + 's · turun ' + ((s.downMs||12000)/1000) +
+    'Naik ' + sec(efU) + 's · turun ' + sec(efD) +
     's · ' + (s.passes||1) + ' pass';
   $('rowHint').textContent =
     'aktif ' + ((s.rowActiveMs||30000)/1000) + 's · jeda ' +
@@ -439,6 +497,15 @@ async function refresh(){
   $('btnRun').disabled = running || low;
   $('btnPump').disabled = low;
   $('btnRowStart').disabled = low;
+}
+
+let refreshing = false;
+function refresh(){
+  if(refreshing || cmdBusy) return; // jangan berebut koneksi dengan tombol
+  refreshing = true;
+  api('/api/status')
+    .then(s => { if(s) applyStatus(s); })
+    .finally(() => { refreshing = false; });
 }
 
 /* ---------- jog ----------
@@ -460,7 +527,7 @@ function hold(btn, dir){
     active = true;
     timer = setTimeout(() => {
       timer = null;
-      if(active) api('/api/jog?d=' + dir);
+      if(active) cmd('/api/jog?d=' + dir);
     }, HOLD_MS);
   };
 
@@ -470,9 +537,9 @@ function hold(btn, dir){
     if(timer){                          // tap pendek -> langkah kecil
       clearTimeout(timer);
       timer = null;
-      api('/api/step?n=' + STEP_TAP + '&d=' + sign + '&sps=800');
+      cmd('/api/step?n=' + STEP_TAP + '&d=' + sign + '&sps=800');
     }else{                              // tahan -> berhenti
-      api('/api/jog?d=stop');
+      cmd('/api/jog?d=stop');
     }
   };
 
@@ -484,12 +551,12 @@ function hold(btn, dir){
 }
 hold($('btnUp'), 'up');
 hold($('btnDown'), 'down');
-$('btnStop').onclick = () => api('/api/jog?d=stop');
+$('btnStop').onclick = () => cmd('/api/jog?d=stop');
 
 /* ---------- kalibrasi durasi ---------- */
 function saveTiming(){
-  const q = 'up=' + ($('upSec').value || 15) +
-            '&down=' + ($('downSec').value || 12) +
+  const q = 'up=' + ($('upSec').value || 40) +
+            '&down=' + ($('downSec').value || 38) +
             '&dwell=' + ($('dwellSec').value || 0.4) +
             '&on=' + ($('pumpOnSec').value || 5) +
             '&off=' + ($('pumpOffSec').value || 2) +
@@ -497,29 +564,47 @@ function saveTiming(){
             '&active=' + ($('rowActiveSec').value || 30) +
             '&gap=' + ($('rowGapSec').value || 10) +
             '&rows=' + ($('rowCount').value || 0);
-  return api('/api/timing?' + q);
+  return cmd('/api/timing?' + q).then(r => { if(r && r.ok) dirty.clear(); return r; });
 }
-$('btnSaveTiming').onclick = () => saveTiming().then(() => alert('Kalibrasi disimpan ke ESP32.'));
-$('btnSaveRow').onclick = () => saveTiming().then(() => alert('Kalibrasi lahan disimpan.'));
+
+/* Kalau durasi yang diminta lebih cepat dari kemampuan motor, firmware
+   membulatkan ke interval minimum. Tanpa pesan ini, angkanya terasa
+   "tidak akurat" padahal cuma dibatasi kecepatan maksimum. */
+function cekDurasi(r){
+  if(!r || !r.ok){ toast('Gagal menyimpan — coba lagi', 'err'); return; }
+  const mintaUp = (parseFloat($('upSec').value) || 0) * 1000;
+  const mintaDn = (parseFloat($('downSec').value) || 0) * 1000;
+  const efUp = r.effUpMs || mintaUp, efDn = r.effDownMs || mintaDn;
+  const beda = Math.max(Math.abs(efUp - mintaUp), Math.abs(efDn - mintaDn));
+  if(beda > 300){
+    toast('Terlalu cepat untuk motor ini — dipakai ' +
+          (efUp/1000).toFixed(1) + 's naik / ' + (efDn/1000).toFixed(1) +
+          's turun', 'warn');
+  }else{
+    toast('Kalibrasi disimpan', 'ok');
+  }
+}
+$('btnSaveTiming').onclick = () => saveTiming().then(cekDurasi);
+$('btnSaveRow').onclick = () => saveTiming().then(r => { if(r) toast('Kalibrasi lahan disimpan', 'ok'); });
 
 $('btnRowStart').onclick = async () => {
   await saveTiming();
-  await api('/api/row');
+  await cmd('/api/row');
 };
 
 /* ---------- kalibrasi ---------- */
-$('btnHome').onclick = () => api('/api/home');
+$('btnHome').onclick = () => cmd('/api/home');
 $('btnSetMax').onclick = () => {
-  if(confirm('Jadikan posisi sekarang sebagai tinggi maksimum?')) api('/api/setmax');
+  if(confirm('Jadikan posisi sekarang sebagai tinggi maksimum?')) cmd('/api/setmax');
 };
 
 /* ---------- pompa ---------- */
 document.querySelectorAll('[data-s]').forEach(b => {
   b.onclick = () => { $('pumpSec').value = b.dataset.s; };
 });
-$('btnPump').onclick = () => api('/api/pump?sec=' + ($('pumpSec').value || 10));
-$('btnPumpOff').onclick = () => api('/api/pump/off');
-$('btnTankReset').onclick = () => api('/api/tank?reset=1');
+$('btnPump').onclick = () => cmd('/api/pump?sec=' + ($('pumpSec').value || 10));
+$('btnPumpOff').onclick = () => cmd('/api/pump/off');
+$('btnTankReset').onclick = () => cmd('/api/tank?reset=1');
 
 /* ---------- run / stop ---------- */
 $('btnRun').onclick = async () => {
@@ -527,12 +612,13 @@ $('btnRun').onclick = async () => {
   busyRun = true;
   $('btnRun').disabled = true;
   await saveTiming();
-  await api('/api/run');
+  const rr = await cmd('/api/run');
+  toast(rr && rr.ok ? 'Mulai menyemprot' : 'Tidak bisa mulai', rr && rr.ok ? 'ok' : 'err');
   $('btnRun').disabled = false;
   busyRun = false;
   setTimeout(loadLogs, 800);
 };
-$('btnStopAll').onclick = () => api('/api/stop');
+$('btnStopAll').onclick = () => cmd('/api/stop');
 
 /* ---------- riwayat ---------- */
 async function loadLogs(){
@@ -560,18 +646,18 @@ $('wifiForm').addEventListener('submit', async ev => {
   $('netNote').style.background = '#f0fdf4';
   $('netNote').style.borderColor = '#bbf7d0';
 
-  api('/api/wifi?ssid=' + encodeURIComponent(ssid) + '&pass=' + encodeURIComponent(pass));
+  cmd('/api/wifi?ssid=' + encodeURIComponent(ssid) + '&pass=' + encodeURIComponent(pass));
 });
 $('btnForget').onclick = () => {
-  if(confirm('Hapus data WiFi tersimpan? ESP32 akan restart.')) api('/api/forget');
+  if(confirm('Hapus data WiFi tersimpan? ESP32 akan restart.')) cmd('/api/forget');
 };
 $('btnTime').onclick = () => {
-  api('/api/time?epoch=' + Math.floor(Date.now()/1000)).then(() => refresh());
+  cmd('/api/time?epoch=' + Math.floor(Date.now()/1000)).then(() => refresh());
 };
 
 /* ---------- loop ---------- */
 refresh();
-setInterval(refresh, 1000);
+setInterval(() => { if(!document.hidden) refresh(); }, 1500);
 setInterval(() => { if(Date.now() - lastLog > 8000){ lastLog = Date.now(); loadLogs(); } }, 8000);
 </script>
 </body>

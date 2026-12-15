@@ -86,8 +86,8 @@ uint32_t speedDown  = 1500;     // step/detik jog manual turun
 uint32_t pumpSec    = 10;      // durasi tes pompa manual (detik)
 
 // kalibrasi durasi (semua diatur dari web, disimpan NVS)
-uint32_t upMs       = 35000;   // durasi naik penuh (ms)
-uint32_t downMs     = 32000;   // durasi turun penuh (ms)
+uint32_t upMs       = 40000;   // durasi naik penuh (ms)
+uint32_t downMs     = 38000;   // durasi turun penuh (ms)
 uint32_t dwellMs    = 400;     // jeda di ujung atas/bawah (ms)
 uint32_t pumpOnMs   = 5000;    // relay pompa nyala (ms)
 uint32_t pumpOffMs  = 2000;    // relay pompa mati (ms)
@@ -198,6 +198,13 @@ uint32_t intervalForDuration(uint32_t ms) {
   if (us < MOTOR_MIN_US) us = MOTOR_MIN_US;
   if (us > 200000) us = 200000;
   return us;
+}
+
+// durasi efektif setelah dibatasi kecepatan maksimum motor
+uint32_t effectiveMs(uint32_t ms) {
+  if (maxSteps < 1) return ms;
+  uint64_t full = (uint64_t)intervalForDuration(ms) * (uint64_t)maxSteps / 1000ULL;
+  return (uint32_t)full;
 }
 
 /* ============================================================
@@ -675,6 +682,8 @@ void handleStatus() {
   j += ",\"pumpSec\":"+ String((unsigned long)pumpSec);
   j += ",\"upMs\":"   + String((unsigned long)upMs);
   j += ",\"downMs\":" + String((unsigned long)downMs);
+  j += ",\"effUpMs\":"   + String((unsigned long)effectiveMs(upMs));
+  j += ",\"effDownMs\":" + String((unsigned long)effectiveMs(downMs));
   j += ",\"dwellMs\":"+ String((unsigned long)dwellMs);
   j += ",\"pumpOnMs\":" + String((unsigned long)pumpOnMs);
   j += ",\"pumpOffMs\":"+ String((unsigned long)pumpOffMs);
@@ -850,7 +859,14 @@ void handleTiming() {
     if (v >= 0 && v <= 999) rows = (uint16_t)v;
   }
   saveSettings();
-  server.send(200, "application/json", "{\"ok\":true}");
+  // balas dengan durasi efektif: kalau permintaan lebih cepat dari kemampuan
+  // motor, firmware membulatkan -- UI perlu tahu supaya bisa memperingatkan
+  server.send(200, "application/json",
+    "{\"ok\":true,\"upMs\":" + String((unsigned long)upMs) +
+    ",\"downMs\":"   + String((unsigned long)downMs) +
+    ",\"effUpMs\":"  + String((unsigned long)effectiveMs(upMs)) +
+    ",\"effDownMs\":" + String((unsigned long)effectiveMs(downMs)) +
+    ",\"maxSteps\":"  + String((unsigned long)maxSteps) + "}");
 }
 
 void handleStop() {
