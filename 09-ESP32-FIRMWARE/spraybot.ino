@@ -31,7 +31,15 @@
 // Mikrostep diset lewat jumper fisik di modul: MS1=H, MS2=H, MS3=L -> 1/8.
 #define PIN_STEP      26   // pulsa langkah  -> A4988 STEP
 #define PIN_DIR       27   // arah putar     -> A4988 DIR
-#define PIN_EN        25   // enable, aktif LOW -> A4988 EN
+#define PIN_EN        25   // enable driver (STEP/DIR/EN)
+
+/* Polaritas pin EN — beda driver beda arti:
+   A4988 / DRV8825 : EN aktif LOW  -> driver hidup saat pin LOW
+   TB6600 / opto   : ENA aktif     -> motor DILEPAS, jadi driver hidup saat pin HIGH
+   Kalau motor sama sekali tidak berputar padahal LED driver nyala, tukar
+   kedua nilai di bawah ini lalu upload ulang. */
+#define EN_LEVEL_ON    HIGH    // TB6600/opto. A4988 -> ganti jadi LOW
+#define EN_LEVEL_OFF   LOW     // TB6600/opto. A4988 -> ganti jadi HIGH
 #define PIN_LIM_TOP   32   // limit switch atas  (NO ke GND)
 #define PIN_LIM_BOT   33   // limit switch bawah (NO ke GND)
 #define PIN_PUMP      13   // relay pompa
@@ -250,9 +258,9 @@ void motorEnable(bool en) {
   if (en == motorEnabled) return;
   motorEnabled = en;
   if (en) {
-    digitalWrite(PIN_EN, LOW);          // A4988 EN aktif LOW = driver hidup
+    digitalWrite(PIN_EN, EN_LEVEL_ON);  // driver hidup
   } else {
-    digitalWrite(PIN_EN, HIGH);         // driver mati = coil bebas, tidak panas
+    digitalWrite(PIN_EN, EN_LEVEL_OFF); // driver mati = motor bebas, tidak panas
   }
 }
 
@@ -309,7 +317,7 @@ void startMove(long target, uint32_t intervalUs) {
 
   digitalWrite(PIN_DIR, dir > 0 ? HIGH : LOW);
   stepIntervalUs = intervalUs;
-  digitalWrite(PIN_EN, LOW);
+  digitalWrite(PIN_EN, EN_LEVEL_ON);
   motorEnabled   = true;
   lastStepUs     = micros();
   moving         = true;
@@ -742,7 +750,7 @@ void handleHome() {
   moving      = true;
   lastMoveMs  = millis();
   motorEnabled = true;
-  digitalWrite(PIN_EN, LOW);
+  digitalWrite(PIN_EN, EN_LEVEL_ON);
   server.send(200, "application/json", "{\"ok\":true}");
 }
 
@@ -1001,7 +1009,7 @@ void setup() {
   pinMode(PIN_LED_R, OUTPUT);
   pinMode(PIN_BUZZER, OUTPUT);
 
-  digitalWrite(PIN_EN, HIGH);     // driver OFF dulu (EN aktif LOW)
+  digitalWrite(PIN_EN, EN_LEVEL_OFF);   // driver OFF dulu
   digitalWrite(PIN_STEP, LOW);
   digitalWrite(PIN_DIR, LOW);
   digitalWrite(PIN_PUMP, LOW);

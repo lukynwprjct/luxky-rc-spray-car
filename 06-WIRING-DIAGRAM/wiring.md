@@ -54,6 +54,61 @@ ESP32 GND ─────── GND (logika)
 - Firmware: 1 pulsa = 1 langkah (1/8 mikrostep = 1600 step/putaran), pin EN dimatikan
   otomatis 0,9 detik setelah motor berhenti supaya tidak panas.
 
+
+## 2b. Driver opto TB6600-style (modul DC 9–42 V)
+
+Modul hitam bertuliskan *Microstep Driver* dengan terminal **ENA± / DIR± / PUL±**.
+Tidak ada potensiometer — arus dan mikrostep disetel lewat DIP switch.
+
+### DIP mikrostep (S1 S2 S3)
+
+| Mikrostep | Pulse/rev | S1 | S2 | S3 |
+|---|---|---|---|---|
+| 1 | 200 | ON | OFF | ON |
+| 2A | 400 | ON | ON | OFF |
+| 2B | 400 | OFF | ON | ON |
+| 4 | 800 | OFF | OFF | ON |
+| **8** | **1600** | **ON** | **OFF** | **OFF** |
+| 16 | 3200 | OFF | ON | OFF |
+| 32 | 6400 | OFF | OFF | OFF |
+
+Pakai **1/8 (1600 pulse/rev)** supaya sama dengan firmware: 40 step/mm,
+1200 mm = 48.000 step.
+
+### DIP arus (S4 S5 S6)
+
+| Arus | Peak | S4 | S5 | S6 |
+|---|---|---|---|---|
+| 1,0 A | 1,2 A | ON | OFF | ON |
+| 1,5 A | 1,7 A | ON | ON | OFF |
+| 2,0 A | 2,2 A | ON | OFF | OFF |
+
+Cocokkan dengan tabel yang tercetak di badan modul — urutan bisa beda antar batch.
+
+### Wiring common anode 5 V
+
+| Driver | ESP32 / daya |
+|---|---|
+| PUL+ | **5 V** |
+| PUL− | GPIO26 |
+| DIR+ | **5 V** |
+| DIR− | GPIO27 |
+| ENA+ | **5 V** |
+| ENA− | GPIO25 |
+| VCC | 5 V |
+| GND | GND |
+| A+ / A− | kumparan A (hasil ukur multimeter) |
+| B+ / B− | kumparan B |
+| V+ / V− | 12 V baterai / PSU |
+
+- Jangan beri 3,3 V ke PUL+/DIR+/ENA+; opto butuh ±10–15 mA, 5 V lebih andal.
+- Dengan common anode, sinyal jadi aktif-LOW. Firmware tetap mengeluarkan
+  1 pulsa per step, jadi jumlah langkah tidak berubah.
+- Polaritas EN berbeda dari A4988. Firmware punya `EN_LEVEL_ON` (default HIGH
+  untuk driver opto; ubah ke LOW untuk A4988).
+- Kalau motor diam total padahal LED driver nyala: lepas kabel ENA− dulu
+  (driver jadi selalu aktif) untuk memastikan bukan masalah enable.
+
 ## 3. Limit switch
 
 ```

@@ -85,6 +85,24 @@ berhubungan (ada hambatan ±1–3 Ω) adalah satu kumparan. Pasang pasangan itu 
 1A/1B dan pasangan lainnya ke 2A/2B. Kalau arah putar terbalik, tukar salah satu
 pasangan atau balik polaritas.
 
+
+### Alternatif: driver opto TB6600-style (DC 9–42 V)
+
+Kalau memakai modul *Microstep Driver* dengan terminal ENA±/DIR±/PUL±:
+
+| Driver | ESP32 |
+|---|---|
+| PUL+ / DIR+ / ENA+ | 5 V (satu titik) |
+| PUL− | GPIO26 |
+| DIR− | GPIO27 |
+| ENA− | GPIO25 |
+| VCC / GND | 5 V / GND |
+| V+ / V− | 12 V |
+
+- DIP: S1 ON, S2 OFF, S3 OFF (= 1/8, 1600 pulse/rev) dan S4 ON, S5 ON, S6 OFF (1,5 A).
+- Tidak ada Vref; arus diatur DIP, bukan potensiometer.
+- `EN_LEVEL_ON` di firmware default **HIGH** untuk driver opto. Untuk A4988 ganti jadi LOW.
+
 ### Limit switch (2 buah, NO)
 
 | Switch | ESP32 |
