@@ -672,6 +672,7 @@ void handleStatus() {
   j += ",\"pos\":"    + String((long)curPos);
   j += ",\"pct\":"    + String((int)pct);
   j += ",\"max\":"    + String((unsigned long)maxSteps);
+  j += ",\"minStepUs\":" + String((unsigned long)MOTOR_MIN_US);
   j += ",\"moving\":" + String(moving ? "true" : "false");
   j += ",\"dir\":"    + String((int)dir);
   j += ",\"mode\":"   + String((int)mode);

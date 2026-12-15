@@ -9,7 +9,9 @@ tanpa perlu WiFi router.
 ├── spraybot.ino         <- sketch utama
 ├── web_ui.h             <- halaman dashboard (HTML/CSS/JS)
 ├── build.py             <- gabungkan jadi 1 file (untuk ArduinoDroid)
+├── buat_preview.py      <- bikin preview HTML untuk dilihat di browser
 ├── dist/spraybot/       <- hasil gabungan, siap upload
+├── dist/preview-dashboard.html  <- tampilan saja, data contoh
 ├── ARDUINOIDROID.md     <- panduan upload dari HP
 └── README.md
 ```
@@ -171,6 +173,30 @@ Kalau mengubah `spraybot.ino` atau `web_ui.h`, jalankan dulu:
 ```bash
 python3 build.py
 ```
+
+Mau lihat tampilannya tanpa upload? Jalankan `python3 buat_preview.py`, lalu buka
+`dist/preview-dashboard.html` di browser. Isinya data contoh (ada bar hitam
+"PREVIEW" di atas), jadi aman untuk mencoba tema dan palet.
+
+> **Kalau Arduino IDE bilang "Sketch too big"**: pilih
+> *Tools → Partition Scheme → Huge APP (3MB No OTA/1MB SPIFFS)*. Halaman web
+> ikut masuk ke dalam chip, jadi ukurannya perlu ruang.
+
+---
+
+## 3b. Halaman web
+
+Satu file, tanpa build step, langsung dilayani ESP32. Lima tab:
+
+| Tab | Isi |
+|---|---|
+| **Dashboard** | gauge tinggi nozzle, 4 tile (air, pompa, suhu, lembap), donut tangki 5 L, riwayat |
+| **Kontrol** | naik/turun/stop, pilihan langkah 1–100 mm, slider kecepatan, tes pompa |
+| **Kalibrasi** | durasi naik/turun/jeda, pompa on/off, pass, Home, Set Max |
+| **Lahan** | fase aktif/jeda/jumlah baris |
+| **Setelan** | tema terang/gelap, 4 palet, WiFi, jam, tentang |
+
+Tema dan palet disimpan di HP (localStorage), bukan di ESP32.
 
 ---
 
