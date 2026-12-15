@@ -441,14 +441,46 @@ async function refresh(){
   $('btnRowStart').disabled = low;
 }
 
-/* ---------- jog (tahan) ---------- */
+/* ---------- jog ----------
+   Tap singkat  = gerak 1 langkah kecil (STEP_TAP), pasti dan bisa diulang.
+   Tahan        = jalan terus sampai jari dilepas.
+   Dulu keduanya langsung mengirim jog+stop bersamaan, sehingga di HP
+   perintahnya saling mendahului dan geraknya terasa "tidak sesuai".       */
+const STEP_TAP = 400;          // 400 step = 10 mm (40 step/mm)
+const HOLD_MS  = 220;          // di bawah ini dianggap tap, bukan tahan
+
 function hold(btn, dir){
-  const start = e => { e.preventDefault(); api('/api/jog?d=' + dir); };
-  const stop  = () => api('/api/jog?d=stop');
+  const sign = (dir === 'up') ? 1 : -1;
+  let timer = null, active = false;
+
+  const start = e => {
+    e.preventDefault();
+    btn.style.touchAction = 'none';
+    if(btn.setPointerCapture){ try { btn.setPointerCapture(e.pointerId); } catch(_){} }
+    active = true;
+    timer = setTimeout(() => {
+      timer = null;
+      if(active) api('/api/jog?d=' + dir);
+    }, HOLD_MS);
+  };
+
+  const end = () => {
+    if(!active) return;
+    active = false;
+    if(timer){                          // tap pendek -> langkah kecil
+      clearTimeout(timer);
+      timer = null;
+      api('/api/step?n=' + STEP_TAP + '&d=' + sign + '&sps=800');
+    }else{                              // tahan -> berhenti
+      api('/api/jog?d=stop');
+    }
+  };
+
   btn.addEventListener('pointerdown', start);
-  btn.addEventListener('pointerup', stop);
-  btn.addEventListener('pointerleave', stop);
-  btn.addEventListener('pointercancel', stop);
+  btn.addEventListener('pointerup', end);
+  btn.addEventListener('pointerleave', end);
+  btn.addEventListener('pointercancel', end);
+  btn.addEventListener('contextmenu', e => e.preventDefault());
 }
 hold($('btnUp'), 'up');
 hold($('btnDown'), 'down');
