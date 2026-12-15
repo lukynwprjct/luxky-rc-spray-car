@@ -259,6 +259,8 @@ GET /api/row
 GET /api/tank?reset=1
 GET /api/step?n=800&d=1&sps=800   (tes gerak: 800 step naik)
 GET /api/step?stop=1
+GET /api/spin?sec=90&dir=up|down   (putar terus selama N detik, lalu berhenti)
+GET /api/spin?stop=1
 ```
 
 Contoh dari Termux:

@@ -111,7 +111,7 @@ uint32_t stepIntervalUs = 800;
 uint32_t lastStepUs = 0;
 uint32_t lastMoveMs = 0;
 
-enum : uint8_t { MODE_IDLE, MODE_JOG, MODE_HOME, MODE_SWEEP };
+enum : uint8_t { MODE_IDLE, MODE_JOG, MODE_HOME, MODE_SWEEP, MODE_SPIN };
 uint8_t  mode        = MODE_IDLE;
 uint8_t  sweepPhase  = 0;      // 1 = naik, 2 = turun
 uint32_t jogStartMs  = 0;
@@ -122,6 +122,11 @@ uint32_t pumpEndMs  = 0;
 bool     pumpCycle  = false;   // mode siklus nyala/mati
 uint8_t  pumpPhase  = 0;       // 1 = nyala, 2 = mati
 uint32_t pumpNextMs = 0;
+
+// putar berdurasi (uji motor / belt): "putar selama N menit/detik"
+bool     spinOn      = false;
+uint32_t spinEndMs   = 0;
+uint32_t spinTotalMs = 0;
 
 // sweep terjadwal
 uint8_t  sweepNext   = 0;      // 1 = naik, 2 = turun
@@ -282,6 +287,8 @@ void stopMotor() {
 
 void onArrive() {
   moving = false;
+  spinOn = false;              // putar berdurasi ikut berhenti (mis. kena limit)
+  if (mode == MODE_SPIN) mode = MODE_IDLE;
   lastMoveMs = millis();
 
   if (mode == MODE_SWEEP) {
@@ -335,6 +342,24 @@ void startMove(long target, uint32_t intervalUs) {
   lastMoveMs     = millis();
 }
 
+// putar terus selama durasi tertentu, tidak peduli posisi (tetap dijaga limit)
+void startSpin(uint8_t d, uint32_t ms, uint32_t sps) {
+  if (ms < 200) ms = 200;
+  if (ms > 7200000UL) ms = 7200000UL;      // maksimal 2 jam
+  dir = d ? 1 : -1;
+  digitalWrite(PIN_DIR, dir > 0 ? HIGH : LOW);
+  stepIntervalUs = spsToInterval(sps);
+  digitalWrite(PIN_EN, EN_LEVEL_ON);
+  motorEnabled   = true;
+  lastStepUs     = micros();
+  lastMoveMs     = millis();
+  spinOn         = true;
+  spinTotalMs    = ms;
+  spinEndMs      = millis() + ms;
+  moving         = true;
+  mode           = MODE_SPIN;
+}
+
 void motionTick() {
   if (!moving) {
     if (motorEnabled && (uint32_t)(millis() - lastMoveMs) > EN_IDLE_MS)
@@ -358,8 +383,12 @@ void motionTick() {
     digitalWrite(PIN_STEP, LOW);
 
     curPos += dir;
+    if (spinOn) {
+      if (curPos < 0) curPos = 0;
+      if (curPos > (long)maxSteps) curPos = (long)maxSteps;
+    }
 
-    if ((dir > 0 && curPos >= targetPos) || (dir < 0 && curPos <= targetPos)) {
+    if (!spinOn && ((dir > 0 && curPos >= targetPos) || (dir < 0 && curPos <= targetPos))) {
       curPos = targetPos;
       onArrive();
     }
@@ -701,6 +730,19 @@ void handleStatus() {
   j += ",\"limTop\":"      + String(digitalRead(PIN_LIM_TOP) == LOW ? "true" : "false");
   j += ",\"limBot\":"      + String(digitalRead(PIN_LIM_BOT) == LOW ? "true" : "false");
   j += ",\"motorOn\":"    + String(motorEnabled ? "true" : "false");
+  int32_t spinLeft = 0;
+  int spinPct = 0;
+  if (spinOn) {
+    int32_t r = (int32_t)(spinEndMs - millis());
+    if (r < 0) r = 0;
+    spinLeft = (r + 999) / 1000;
+    spinPct  = spinTotalMs ? (int)(100UL - (100UL * (uint32_t)r) / spinTotalMs) : 0;
+    if (spinPct < 0) spinPct = 0;
+    if (spinPct > 100) spinPct = 100;
+  }
+  j += ",\"spin\":"     + String(spinOn ? "true" : "false");
+  j += ",\"spinLeft\":" + String((long)spinLeft);
+  j += ",\"spinPct\":"  + String(spinPct);
   j += ",\"ip\":\""   + WiFi.localIP().toString() + "\"";
   j += ",\"ap\":\""   + jsonEsc(apSsid) + "\"";
   j += ",\"ssid\":\"" + jsonEsc(staSsid) + "\"";
@@ -717,7 +759,7 @@ void handleJog() {
 
   if (d == "stop") {
     stopMotor();
-    if (mode == MODE_JOG || mode == MODE_HOME) mode = MODE_IDLE;
+    if (mode == MODE_JOG || mode == MODE_HOME || mode == MODE_SPIN) mode = MODE_IDLE;
     server.send(200, "application/json", "{\"ok\":true}");
     return;
   }
@@ -727,6 +769,7 @@ void handleJog() {
     return;
   }
 
+  spinOn = false;                 // jog manual membatalkan putar berdurasi
   if (d == "up") {
     mode = MODE_JOG;
     jogStartMs = millis();
@@ -754,6 +797,7 @@ void handleSpeed() {
 
 void handleHome() {
   if (mode == MODE_SWEEP) { server.send(409, "application/json", "{\"ok\":false}"); return; }
+  spinOn      = false;
   mode        = MODE_HOME;
   jogStartMs  = millis();           // dipakai untuk timeout homing
   targetPos   = -1000000L;          // sentinel: turun sampai limit bawah
@@ -804,6 +848,7 @@ void handleRun() {
   }
   uint8_t startPct = maxSteps ? (uint8_t)((curPos * 100L) / (long)maxSteps) : 0;
 
+  spinOn     = false;
   mode       = MODE_SWEEP;
   sweepPhase = 1;
   sweepNext  = 0;
@@ -823,25 +868,26 @@ void handleRun() {
 }
 
 void handleTiming() {
+  // durasi naik/turun: 0,5 detik .. 9600 detik (160 menit)
   if (server.hasArg("up")) {
     float v = server.arg("up").toFloat();
-    if (v >= 0.5f && v <= 600.0f) upMs = (uint32_t)(v * 1000.0f);
+    if (v >= 0.5f && v <= 9600.0f) upMs = (uint32_t)(v * 1000.0f);
   }
   if (server.hasArg("down")) {
     float v = server.arg("down").toFloat();
-    if (v >= 0.5f && v <= 600.0f) downMs = (uint32_t)(v * 1000.0f);
+    if (v >= 0.5f && v <= 9600.0f) downMs = (uint32_t)(v * 1000.0f);
   }
   if (server.hasArg("dwell")) {
     float v = server.arg("dwell").toFloat();
-    if (v >= 0.0f && v <= 30.0f) dwellMs = (uint32_t)(v * 1000.0f);
+    if (v >= 0.0f && v <= 300.0f) dwellMs = (uint32_t)(v * 1000.0f);
   }
   if (server.hasArg("on")) {
     float v = server.arg("on").toFloat();
-    if (v >= 0.2f && v <= 600.0f) pumpOnMs = (uint32_t)(v * 1000.0f);
+    if (v >= 0.2f && v <= 3600.0f) pumpOnMs = (uint32_t)(v * 1000.0f);
   }
   if (server.hasArg("off")) {
     float v = server.arg("off").toFloat();
-    if (v >= 0.0f && v <= 600.0f) pumpOffMs = (uint32_t)(v * 1000.0f);
+    if (v >= 0.0f && v <= 3600.0f) pumpOffMs = (uint32_t)(v * 1000.0f);
   }
   if (server.hasArg("passes")) {
     int v = server.arg("passes").toInt();
@@ -870,6 +916,31 @@ void handleTiming() {
     ",\"maxSteps\":"  + String((unsigned long)maxSteps) + "}");
 }
 
+// /api/spin?sec=90&dir=up|down&sps=1200   -> putar selama 90 detik
+// /api/spin?stop=1                        -> stop
+void handleSpin() {
+  if (server.hasArg("stop")) {
+    spinOn = false;
+    stopMotor();
+    if (mode == MODE_SPIN) mode = MODE_IDLE;
+    server.send(200, "application/json", "{\"ok\":true,\"stop\":true}");
+    return;
+  }
+  if (mode == MODE_SWEEP || rowMode) {
+    server.send(409, "application/json", "{\"ok\":false,\"msg\":\"sedang running\"}");
+    return;
+  }
+  float sec = server.hasArg("sec") ? server.arg("sec").toFloat() : 10.0f;
+  if (sec < 0.5f)    sec = 0.5f;
+  if (sec > 7200.0f) sec = 7200.0f;        // 2 jam
+  uint8_t d  = (server.arg("dir") == "down") ? 0 : 1;
+  uint32_t sps = server.hasArg("sps") ? (uint32_t)server.arg("sps").toInt() : 0;
+  if (sps < 50 || sps > 6000) sps = d ? speedUp : speedDown;
+  startSpin(d, (uint32_t)(sec * 1000.0f), sps);
+  server.send(200, "application/json",
+    "{\"ok\":true,\"sec\":" + String(sec, 1) + ",\"dir\":\"" + String(d ? "up" : "down") + "\"}");
+}
+
 void handleStop() {
   stopMotor();
   stopPumpCycle();
@@ -880,6 +951,7 @@ void handleStop() {
   rowMode    = false;
   rowPhase   = 0;
   rowDone    = 0;
+  spinOn     = false;
   server.send(200, "application/json", "{\"ok\":true}");
 }
 
@@ -993,6 +1065,7 @@ void handleStep() {
     return;
   }
 
+  spinOn     = false;
   mode       = MODE_JOG;
   jogStartMs = millis();
   startMove(target, spsToInterval((uint32_t)sps));
@@ -1078,6 +1151,7 @@ void setup() {
   server.on("/api/cal",      handleCal);
   server.on("/api/timing",   handleTiming);
   server.on("/api/step",     handleStep);
+  server.on("/api/spin",     handleSpin);
   server.on("/api/tank",     handleTank);
 
   // captive portal: semua URL asing diarahkan ke dashboard
@@ -1120,6 +1194,13 @@ void loop() {
     sweepNext = 0;
     if (n == 1) startMove((long)maxSteps, intervalForDuration(upMs));
     else        startMove(0, intervalForDuration(downMs));
+  }
+
+  // putar berdurasi: berhenti tepat saat waktunya habis
+  if (spinOn && (int32_t)(millis() - spinEndMs) >= 0) {
+    spinOn = false;
+    stopMotor();
+    if (mode == MODE_SPIN) mode = MODE_IDLE;
   }
 
   updateWater();

@@ -304,6 +304,8 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border:2px solid var(
   font-size:11.5px;line-height:1.5;color:var(--muted);background:var(--well);
   border:1px dashed var(--line2);border-radius:12px;padding:10px 12px;margin-top:10px
 }
+.bar{height:8px;border-radius:99px;background:var(--well);margin-top:11px;overflow:hidden}
+.bar span{display:block;height:100%;width:0;border-radius:99px;background:var(--accent);transition:width .3s linear}
 .note b{color:var(--ink)}
 .hint{font-size:11.5px;color:var(--muted);margin:8px 0 0}
 
@@ -505,6 +507,33 @@ footer{text-align:center;font-size:10.5px;color:var(--faint);padding:2px 0 8px}
 
     <div class="card">
       <div class="cardhead">
+        <h2>Putar selama</h2>
+        <span class="badge" id="spinBadge">siap</span>
+      </div>
+      <p class="hint" style="margin-top:0">
+        Motor berputar terus selama waktu yang kamu isi, lalu <b>berhenti sendiri</b>.
+        Untuk tes belt dan cek apakah putaran sudah halus. Limit switch tetap dijaga.
+      </p>
+      <label class="field">
+        <span>Lama putar</span>
+        <div class="unit"><input type="number" id="spinSec" min="1" max="7200" step="1" inputmode="decimal" value="10"><i id="spinUnitLbl">detik</i></div>
+      </label>
+      <div class="steps" id="spinUnit">
+        <button data-unit="s" class="on">detik</button>
+        <button data-unit="m">menit</button>
+        <button data-unit="h">jam</button>
+      </div>
+      <div class="row2" style="margin-top:10px">
+        <button class="btn primary" id="btnSpinUp">▲ Putar naik</button>
+        <button class="btn primary" id="btnSpinDown">▼ Putar turun</button>
+      </div>
+      <button class="btn ghost big" id="btnSpinStop" style="margin-top:9px">■ Berhenti putar</button>
+      <div class="bar"><span id="spinBar"></span></div>
+      <p class="hint" id="spinHint">siap · 1.200 step/detik</p>
+    </div>
+
+    <div class="card">
+      <div class="cardhead">
         <h2>Penyiraman</h2>
         <span class="badge" id="runBadge">siap</span>
       </div>
@@ -545,13 +574,17 @@ footer{text-align:center;font-size:10.5px;color:var(--faint);padding:2px 0 8px}
         <h2>Durasi gerak</h2>
         <span class="badge" id="calBadge">tersimpan</span>
       </div>
-      <label class="field">
+      <div class="steps" id="unitChips">
+        <button data-unit="s" class="on">detik</button>
+        <button data-unit="m">menit</button>
+      </div>
+      <label class="field" style="margin-top:11px">
         <span>Naik penuh — bawah ke atas</span>
-        <div class="unit"><input type="number" id="upSec" min="0.5" max="600" step="0.5" inputmode="decimal" value="40"><i>detik</i></div>
+        <div class="unit"><input type="number" id="upSec" min="0.5" max="9600" step="0.5" inputmode="decimal" value="40"><i id="unitUpLbl">detik</i></div>
       </label>
       <label class="field">
         <span>Turun penuh — atas ke bawah</span>
-        <div class="unit"><input type="number" id="downSec" min="0.5" max="600" step="0.5" inputmode="decimal" value="38"><i>detik</i></div>
+        <div class="unit"><input type="number" id="downSec" min="0.5" max="9600" step="0.5" inputmode="decimal" value="38"><i id="unitDownLbl">detik</i></div>
       </label>
       <label class="field">
         <span>Jeda di ujung atas/bawah</span>
@@ -807,6 +840,30 @@ function setIf(id, val) {
   if (el.value !== v) el.value = v;
 }
 const sec1 = function (ms) { return Math.round(ms / 100) / 10; };
+
+/* ---------- satuan durasi naik/turun: detik atau menit ---------- */
+let UNIT = LS.getItem('sb-unit') || 's';        // 's' = detik, 'm' = menit
+function toUnit(ms) {                            // milidetik -> angka yang ditampilkan
+  if (UNIT === 'm') return Math.round(ms / 600) / 100;   // 40 000 ms -> 0,67
+  return sec1(ms);
+}
+function fromUnit(v) {                           // angka yang diketik -> detik
+  const n = parseFloat(v) || 0;
+  return UNIT === 'm' ? n * 60 : n;
+}
+function unitName() { return UNIT === 'm' ? 'menit' : 'detik'; }
+function paintUnit() {
+  const bs = $('unitChips').querySelectorAll('button');
+  for (let i = 0; i < bs.length; i++) bs[i].className = (bs[i].getAttribute('data-unit') === UNIT) ? 'on' : '';
+  $('unitUpLbl').textContent = unitName();
+  $('unitDownLbl').textContent = unitName();
+  const mx = (UNIT === 'm') ? 160 : 9600;
+  $('upSec').max = mx; $('downSec').max = mx;
+  $('upSec').step = (UNIT === 'm') ? 0.05 : 0.5;
+  $('downSec').step = (UNIT === 'm') ? 0.05 : 0.5;
+  for (const k in dirty) delete dirty[k];       // nilai lama dalam satuan lama
+  if (S) { setIf('upSec', toUnit(S.upMs || 40000)); setIf('downSec', toUnit(S.downMs || 38000)); }
+}
 const nf = function (n) { return Math.round(n).toLocaleString('id-ID'); };
 
 /* ---------- gauge ---------- */
@@ -879,8 +936,9 @@ function applyStatus(s) {
     : 'diam';
 
   // badge gerak
-  const mtxt = s.moving ? (s.dir > 0 ? 'naik' : 'turun') : 'idle';
+  let mtxt = s.moving ? (s.dir > 0 ? 'naik' : 'turun') : 'idle';
   const mcls = 'badge' + (s.moving ? ' act' : '');
+  if (s.spin) { mtxt = 'putar'; }
   $('motBadge').textContent = mtxt;  $('motBadge').className = mcls;
   $('motBadge2').textContent = mtxt; $('motBadge2').className = mcls;
 
@@ -917,18 +975,34 @@ function applyStatus(s) {
   // status besar di header
   const running = s.mode === 3;
   const liveRow = !!s.rowMode;
-  $('liveTxt').textContent = running ? 'menyemprot' : (liveRow ? 'mode lahan' : 'siaga');
-  $('livePill').className = 'live' + (running || liveRow ? ' run' : '');
+  $('liveTxt').textContent = running ? 'menyemprot'
+                          : s.spin ? 'memutar'
+                          : (liveRow ? 'mode lahan' : 'siaga');
+  $('livePill').className = 'live' + (running || liveRow || s.spin ? ' run' : '');
 
   // run / lahan
   $('runBadge').textContent = running ? 'berjalan' : 'siap';
   $('runBadge').className = 'badge' + (running ? ' act' : '');
   $('rowBadge').textContent = liveRow ? (s.rowPhase === 2 ? 'jeda' : 'aktif') : 'off';
+
+  // putar berdurasi
+  const spOn = !!s.spin;
+  $('spinBadge').textContent = spOn ? (Math.round(s.spinLeft || 0) + ' dtk') : 'siap';
+  $('spinBadge').className = 'badge' + (spOn ? ' act' : '');
+  $('spinBar').style.width = Math.max(0, Math.min(100, s.spinPct || 0)) + '%';
+  if (spOn) {
+    $('spinHint').textContent = 'berputar · sisa ' + fmtSec(Math.round(s.spinLeft || 0));
+  } else if (document.activeElement !== $('spinSec')) {
+    $('spinHint').textContent = 'siap · ' + nf(s.spUp || 1200) + ' step/detik';
+  }
+  $('btnSpinUp').disabled   = spOn || running;
+  $('btnSpinDown').disabled = spOn || running;
+  $('btnSpinStop').disabled = !spOn;
   $('rowBadge').className = 'badge' + (liveRow ? (s.rowPhase === 2 ? ' warn' : ' act') : '');
 
   // sinkron field
-  setIf('upSec', sec1(s.upMs || 40000));
-  setIf('downSec', sec1(s.downMs || 38000));
+  setIf('upSec', toUnit(s.upMs || 40000));
+  setIf('downSec', toUnit(s.downMs || 38000));
   setIf('dwellSec', sec1(s.dwellMs || 400));
   setIf('pumpOnSec', sec1(s.pumpOnMs || 5000));
   setIf('pumpOffSec', sec1(s.pumpOffMs || 2000));
@@ -1053,8 +1127,8 @@ $('spd').addEventListener('input', function () {
 
 /* ---------- kalibrasi ---------- */
 function saveTiming() {
-  const q = 'up=' + ($('upSec').value || 40) +
-            '&down=' + ($('downSec').value || 38) +
+  const q = 'up=' + fromUnit($('upSec').value || 40) +
+            '&down=' + fromUnit($('downSec').value || 38) +
             '&dwell=' + ($('dwellSec').value || 0.4) +
             '&on=' + ($('pumpOnSec').value || 5) +
             '&off=' + ($('pumpOffSec').value || 2) +
@@ -1074,8 +1148,8 @@ function saveTiming() {
 
 function cekDurasi(r) {
   if (!r || !r.ok) { toast('Gagal menyimpan — coba lagi', 'err'); return; }
-  const mUp = (parseFloat($('upSec').value) || 0) * 1000;
-  const mDn = (parseFloat($('downSec').value) || 0) * 1000;
+  const mUp = fromUnit($('upSec').value) * 1000;
+  const mDn = fromUnit($('downSec').value) * 1000;
   const efU = r.effUpMs || mUp, efD = r.effDownMs || mDn;
   if (Math.max(Math.abs(efU - mUp), Math.abs(efD - mDn)) > 300) {
     toast('Terlalu cepat — dipakai ' + sec1(efU) + 's naik / ' + sec1(efD) + 's turun', 'warn');
@@ -1122,6 +1196,61 @@ $('btnPump').onclick = function () {
 $('btnPumpOff').onclick = function () { cmd('/api/pump/off'); };
 $('btnTankReset').onclick = function () {
   cmd('/api/tank?reset=1').then(function () { toast('Tangki dihitung penuh', 'ok'); });
+};
+
+/* ---------- putar berdurasi (tes motor / belt) ---------- */
+let SP_U = LS.getItem('sb-spinu') || 's';           // s = detik, m = menit, h = jam
+const SP_K = { s: 1, m: 60, h: 3600 };
+const SP_MAX = { s: 7200, m: 120, h: 2 };
+
+function spinSecs() {
+  const v = parseFloat($('spinSec').value) || 10;
+  return v * (SP_K[SP_U] || 1);
+}
+function fmtSec(sec) {
+  const t = function (n) { return String(Math.round(n * 10) / 10).replace('.', ','); };
+  if (sec >= 3600) return t(sec / 3600) + ' jam';
+  if (sec >= 60)   return t(sec / 60) + ' menit';
+  return t(sec) + ' detik';
+}
+function paintSpinUnit() {
+  const bs = $('spinUnit').querySelectorAll('button');
+  for (let i = 0; i < bs.length; i++) {
+    bs[i].className = (bs[i].getAttribute('data-unit') === SP_U) ? 'on' : '';
+  }
+  $('spinUnitLbl').textContent = (SP_U === 's') ? 'detik' : (SP_U === 'm' ? 'menit' : 'jam');
+  $('spinSec').max  = SP_MAX[SP_U];
+  $('spinSec').step = (SP_U === 's') ? 1 : 0.5;
+  if (!dirty['spinSec']) $('spinSec').value = (SP_U === 's') ? 10 : 0.5;
+  $('spinHint').textContent = 'siap · ' + fmtSec(spinSecs());
+}
+function sendSpin(dir) {
+  const sec = spinSecs();
+  cmd('/api/spin?sec=' + sec + '&dir=' + dir).then(function (r) {
+    if (r && r.ok) {
+      toast('Putar ' + (dir === 'up' ? 'naik' : 'turun') + ' · ' + fmtSec(sec), 'ok');
+      refresh();
+    } else {
+      toast('Tidak bisa mulai — sedang menyemprot', 'err');
+    }
+  });
+}
+$('spinUnit').onclick = function (e) {
+  const b = e.target.closest('button');
+  if (!b) return;
+  SP_U = b.getAttribute('data-unit');
+  LS.setItem('sb-spinu', SP_U);
+  delete dirty['spinSec'];
+  paintSpinUnit();
+};
+$('spinSec').addEventListener('input', function () {
+  dirty['spinSec'] = 1;
+  $('spinHint').textContent = 'siap · ' + fmtSec(spinSecs());
+});
+$('btnSpinUp').onclick   = function () { sendSpin('up'); };
+$('btnSpinDown').onclick = function () { sendSpin('down'); };
+$('btnSpinStop').onclick = function () {
+  cmd('/api/spin?stop=1').then(function () { toast('Putaran berhenti', 'ok'); refresh(); });
 };
 
 /* ---------- run ---------- */
@@ -1200,6 +1329,8 @@ $('palRow').onclick = function (e) {
 
 applyLook();
 paintSteps();
+paintUnit();
+paintSpinUnit();
 setTab(LS.getItem('sb-tab') || 'dash');
 refresh();
 loadLogs();
@@ -1296,7 +1427,7 @@ uint32_t stepIntervalUs = 800;
 uint32_t lastStepUs = 0;
 uint32_t lastMoveMs = 0;
 
-enum : uint8_t { MODE_IDLE, MODE_JOG, MODE_HOME, MODE_SWEEP };
+enum : uint8_t { MODE_IDLE, MODE_JOG, MODE_HOME, MODE_SWEEP, MODE_SPIN };
 uint8_t  mode        = MODE_IDLE;
 uint8_t  sweepPhase  = 0;      // 1 = naik, 2 = turun
 uint32_t jogStartMs  = 0;
@@ -1307,6 +1438,11 @@ uint32_t pumpEndMs  = 0;
 bool     pumpCycle  = false;   // mode siklus nyala/mati
 uint8_t  pumpPhase  = 0;       // 1 = nyala, 2 = mati
 uint32_t pumpNextMs = 0;
+
+// putar berdurasi (uji motor / belt): "putar selama N menit/detik"
+bool     spinOn      = false;
+uint32_t spinEndMs   = 0;
+uint32_t spinTotalMs = 0;
 
 // sweep terjadwal
 uint8_t  sweepNext   = 0;      // 1 = naik, 2 = turun
@@ -1467,6 +1603,8 @@ void stopMotor() {
 
 void onArrive() {
   moving = false;
+  spinOn = false;              // putar berdurasi ikut berhenti (mis. kena limit)
+  if (mode == MODE_SPIN) mode = MODE_IDLE;
   lastMoveMs = millis();
 
   if (mode == MODE_SWEEP) {
@@ -1520,6 +1658,24 @@ void startMove(long target, uint32_t intervalUs) {
   lastMoveMs     = millis();
 }
 
+// putar terus selama durasi tertentu, tidak peduli posisi (tetap dijaga limit)
+void startSpin(uint8_t d, uint32_t ms, uint32_t sps) {
+  if (ms < 200) ms = 200;
+  if (ms > 7200000UL) ms = 7200000UL;      // maksimal 2 jam
+  dir = d ? 1 : -1;
+  digitalWrite(PIN_DIR, dir > 0 ? HIGH : LOW);
+  stepIntervalUs = spsToInterval(sps);
+  digitalWrite(PIN_EN, EN_LEVEL_ON);
+  motorEnabled   = true;
+  lastStepUs     = micros();
+  lastMoveMs     = millis();
+  spinOn         = true;
+  spinTotalMs    = ms;
+  spinEndMs      = millis() + ms;
+  moving         = true;
+  mode           = MODE_SPIN;
+}
+
 void motionTick() {
   if (!moving) {
     if (motorEnabled && (uint32_t)(millis() - lastMoveMs) > EN_IDLE_MS)
@@ -1543,8 +1699,12 @@ void motionTick() {
     digitalWrite(PIN_STEP, LOW);
 
     curPos += dir;
+    if (spinOn) {
+      if (curPos < 0) curPos = 0;
+      if (curPos > (long)maxSteps) curPos = (long)maxSteps;
+    }
 
-    if ((dir > 0 && curPos >= targetPos) || (dir < 0 && curPos <= targetPos)) {
+    if (!spinOn && ((dir > 0 && curPos >= targetPos) || (dir < 0 && curPos <= targetPos))) {
       curPos = targetPos;
       onArrive();
     }
@@ -1886,6 +2046,19 @@ void handleStatus() {
   j += ",\"limTop\":"      + String(digitalRead(PIN_LIM_TOP) == LOW ? "true" : "false");
   j += ",\"limBot\":"      + String(digitalRead(PIN_LIM_BOT) == LOW ? "true" : "false");
   j += ",\"motorOn\":"    + String(motorEnabled ? "true" : "false");
+  int32_t spinLeft = 0;
+  int spinPct = 0;
+  if (spinOn) {
+    int32_t r = (int32_t)(spinEndMs - millis());
+    if (r < 0) r = 0;
+    spinLeft = (r + 999) / 1000;
+    spinPct  = spinTotalMs ? (int)(100UL - (100UL * (uint32_t)r) / spinTotalMs) : 0;
+    if (spinPct < 0) spinPct = 0;
+    if (spinPct > 100) spinPct = 100;
+  }
+  j += ",\"spin\":"     + String(spinOn ? "true" : "false");
+  j += ",\"spinLeft\":" + String((long)spinLeft);
+  j += ",\"spinPct\":"  + String(spinPct);
   j += ",\"ip\":\""   + WiFi.localIP().toString() + "\"";
   j += ",\"ap\":\""   + jsonEsc(apSsid) + "\"";
   j += ",\"ssid\":\"" + jsonEsc(staSsid) + "\"";
@@ -1902,7 +2075,7 @@ void handleJog() {
 
   if (d == "stop") {
     stopMotor();
-    if (mode == MODE_JOG || mode == MODE_HOME) mode = MODE_IDLE;
+    if (mode == MODE_JOG || mode == MODE_HOME || mode == MODE_SPIN) mode = MODE_IDLE;
     server.send(200, "application/json", "{\"ok\":true}");
     return;
   }
@@ -1912,6 +2085,7 @@ void handleJog() {
     return;
   }
 
+  spinOn = false;                 // jog manual membatalkan putar berdurasi
   if (d == "up") {
     mode = MODE_JOG;
     jogStartMs = millis();
@@ -1939,6 +2113,7 @@ void handleSpeed() {
 
 void handleHome() {
   if (mode == MODE_SWEEP) { server.send(409, "application/json", "{\"ok\":false}"); return; }
+  spinOn      = false;
   mode        = MODE_HOME;
   jogStartMs  = millis();           // dipakai untuk timeout homing
   targetPos   = -1000000L;          // sentinel: turun sampai limit bawah
@@ -1989,6 +2164,7 @@ void handleRun() {
   }
   uint8_t startPct = maxSteps ? (uint8_t)((curPos * 100L) / (long)maxSteps) : 0;
 
+  spinOn     = false;
   mode       = MODE_SWEEP;
   sweepPhase = 1;
   sweepNext  = 0;
@@ -2008,25 +2184,26 @@ void handleRun() {
 }
 
 void handleTiming() {
+  // durasi naik/turun: 0,5 detik .. 9600 detik (160 menit)
   if (server.hasArg("up")) {
     float v = server.arg("up").toFloat();
-    if (v >= 0.5f && v <= 600.0f) upMs = (uint32_t)(v * 1000.0f);
+    if (v >= 0.5f && v <= 9600.0f) upMs = (uint32_t)(v * 1000.0f);
   }
   if (server.hasArg("down")) {
     float v = server.arg("down").toFloat();
-    if (v >= 0.5f && v <= 600.0f) downMs = (uint32_t)(v * 1000.0f);
+    if (v >= 0.5f && v <= 9600.0f) downMs = (uint32_t)(v * 1000.0f);
   }
   if (server.hasArg("dwell")) {
     float v = server.arg("dwell").toFloat();
-    if (v >= 0.0f && v <= 30.0f) dwellMs = (uint32_t)(v * 1000.0f);
+    if (v >= 0.0f && v <= 300.0f) dwellMs = (uint32_t)(v * 1000.0f);
   }
   if (server.hasArg("on")) {
     float v = server.arg("on").toFloat();
-    if (v >= 0.2f && v <= 600.0f) pumpOnMs = (uint32_t)(v * 1000.0f);
+    if (v >= 0.2f && v <= 3600.0f) pumpOnMs = (uint32_t)(v * 1000.0f);
   }
   if (server.hasArg("off")) {
     float v = server.arg("off").toFloat();
-    if (v >= 0.0f && v <= 600.0f) pumpOffMs = (uint32_t)(v * 1000.0f);
+    if (v >= 0.0f && v <= 3600.0f) pumpOffMs = (uint32_t)(v * 1000.0f);
   }
   if (server.hasArg("passes")) {
     int v = server.arg("passes").toInt();
@@ -2055,6 +2232,31 @@ void handleTiming() {
     ",\"maxSteps\":"  + String((unsigned long)maxSteps) + "}");
 }
 
+// /api/spin?sec=90&dir=up|down&sps=1200   -> putar selama 90 detik
+// /api/spin?stop=1                        -> stop
+void handleSpin() {
+  if (server.hasArg("stop")) {
+    spinOn = false;
+    stopMotor();
+    if (mode == MODE_SPIN) mode = MODE_IDLE;
+    server.send(200, "application/json", "{\"ok\":true,\"stop\":true}");
+    return;
+  }
+  if (mode == MODE_SWEEP || rowMode) {
+    server.send(409, "application/json", "{\"ok\":false,\"msg\":\"sedang running\"}");
+    return;
+  }
+  float sec = server.hasArg("sec") ? server.arg("sec").toFloat() : 10.0f;
+  if (sec < 0.5f)    sec = 0.5f;
+  if (sec > 7200.0f) sec = 7200.0f;        // 2 jam
+  uint8_t d  = (server.arg("dir") == "down") ? 0 : 1;
+  uint32_t sps = server.hasArg("sps") ? (uint32_t)server.arg("sps").toInt() : 0;
+  if (sps < 50 || sps > 6000) sps = d ? speedUp : speedDown;
+  startSpin(d, (uint32_t)(sec * 1000.0f), sps);
+  server.send(200, "application/json",
+    "{\"ok\":true,\"sec\":" + String(sec, 1) + ",\"dir\":\"" + String(d ? "up" : "down") + "\"}");
+}
+
 void handleStop() {
   stopMotor();
   stopPumpCycle();
@@ -2065,6 +2267,7 @@ void handleStop() {
   rowMode    = false;
   rowPhase   = 0;
   rowDone    = 0;
+  spinOn     = false;
   server.send(200, "application/json", "{\"ok\":true}");
 }
 
@@ -2178,6 +2381,7 @@ void handleStep() {
     return;
   }
 
+  spinOn     = false;
   mode       = MODE_JOG;
   jogStartMs = millis();
   startMove(target, spsToInterval((uint32_t)sps));
@@ -2263,6 +2467,7 @@ void setup() {
   server.on("/api/cal",      handleCal);
   server.on("/api/timing",   handleTiming);
   server.on("/api/step",     handleStep);
+  server.on("/api/spin",     handleSpin);
   server.on("/api/tank",     handleTank);
 
   // captive portal: semua URL asing diarahkan ke dashboard
@@ -2305,6 +2510,13 @@ void loop() {
     sweepNext = 0;
     if (n == 1) startMove((long)maxSteps, intervalForDuration(upMs));
     else        startMove(0, intervalForDuration(downMs));
+  }
+
+  // putar berdurasi: berhenti tepat saat waktunya habis
+  if (spinOn && (int32_t)(millis() - spinEndMs) >= 0) {
+    spinOn = false;
+    stopMotor();
+    if (mode == MODE_SPIN) mode = MODE_IDLE;
   }
 
   updateWater();
