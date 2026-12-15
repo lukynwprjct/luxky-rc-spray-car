@@ -60,6 +60,17 @@ ESP32 GND ─────── GND (logika)
 Modul hitam bertuliskan *Microstep Driver* dengan terminal **ENA± / DIR± / PUL±**.
 Tidak ada potensiometer — arus dan mikrostep disetel lewat DIP switch.
 
+
+### Gambar panduan (untuk pemula)
+
+| File | Isi |
+|---|---|
+| `cara-pasang-1.png` | kabel dari ESP32 + power supply ke driver (lubang 1–6, 11, 12) |
+| `cara-pasang-2.png` | 4 kabel motor ke driver (lubang 7–10) |
+| `cara-pasang-3.png` | urutan sekrup blok hijau, dari atas ke bawah |
+
+Buat ulang dengan `python3 buat_gambar_wiring.py`.
+
 ### DIP mikrostep (S1 S2 S3)
 
 | Mikrostep | Pulse/rev | S1 | S2 | S3 |
