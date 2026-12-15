@@ -1,7 +1,7 @@
 /* ============================================================
    web_ui.h  -  Halaman dashboard SprayBot (PROGMEM)
 
-   Desain: diadaptasi dari "Corbel" (Code and Chill) — kartu kaca,
+   Desain: diadaptasi dari "Corbel" (Code and Chill) - kartu kaca,
    pill tab, gauge setengah lingkaran, tile berwarna, donut, toast.
    Ditulis ulang jadi HTML/CSS/JS biasa supaya bisa dilayani langsung
    oleh ESP32 tanpa build step, React, atau Tailwind.
@@ -449,7 +449,7 @@ footer{text-align:center;font-size:10.5px;color:var(--faint);padding:2px 0 8px}
       </div>
     </div>
 
-    <footer>SprayBot · ESP32 · v2.0</footer>
+    <footer>SprayBot · ESP32 · <span class="fwv">v3.0</span></footer>
   </section>
 
   <!-- ================= KONTROL ================= -->
@@ -537,7 +537,7 @@ footer{text-align:center;font-size:10.5px;color:var(--faint);padding:2px 0 8px}
       </div>
     </div>
 
-    <footer>SprayBot · ESP32 · v2.0</footer>
+    <footer>SprayBot · ESP32 · <span class="fwv">v3.0</span></footer>
   </section>
 
   <!-- ================= KALIBRASI ================= -->
@@ -601,7 +601,7 @@ footer{text-align:center;font-size:10.5px;color:var(--faint);padding:2px 0 8px}
       </div>
     </div>
 
-    <footer>SprayBot · ESP32 · v2.0</footer>
+    <footer>SprayBot · ESP32 · <span class="fwv">v3.0</span></footer>
   </section>
 
   <!-- ================= LAHAN ================= -->
@@ -645,7 +645,7 @@ footer{text-align:center;font-size:10.5px;color:var(--faint);padding:2px 0 8px}
       </div>
     </div>
 
-    <footer>SprayBot · ESP32 · v2.0</footer>
+    <footer>SprayBot · ESP32 · <span class="fwv">v3.0</span></footer>
   </section>
 
   <!-- ================= SETELAN ================= -->
@@ -699,13 +699,13 @@ footer{text-align:center;font-size:10.5px;color:var(--faint);padding:2px 0 8px}
     <div class="card">
       <div class="cardhead"><h2>Tentang</h2></div>
       <div class="note" style="margin-top:0">
-        <b>SprayBot v2.0</b> · ESP32 · stepper NEMA 17 + driver TB6600 · tangki 5 L.<br>
+        <b>SprayBot <span class="fwv">v3.0</span></b> · ESP32 · stepper NEMA 17 + driver TB6600 · tangki 5 L.<br>
         Satu motor di tengah memutar belt, kedua nozzle bergerak berlawanan arah
         (kanan turun saat kiri naik). Batas atas/bawah dibaca dari limit switch, bukan dari hitungan langkah.
       </div>
     </div>
 
-    <footer>SprayBot · ESP32 · v2.0</footer>
+    <footer>SprayBot · ESP32 · <span class="fwv">v3.0</span></footer>
   </section>
 
 </div>
@@ -941,6 +941,10 @@ function applyStatus(s) {
     const d = new Date(s.epoch * 1000);
     const hh = ('0' + d.getHours()).slice(-2), mm = ('0' + d.getMinutes()).slice(-2);
     if ($('clock')) $('clock').textContent = hh + ':' + mm;
+  }
+  if (s.fw) {
+    var fws = document.querySelectorAll('.fwv');
+    for (var fi = 0; fi < fws.length; fi++) fws[fi].textContent = 'v' + s.fw;
   }
   $('netinfo').textContent = s.sta ? (s.ssid + ' · ' + s.ip) : ('Hotspot ' + s.ap + ' · 192.168.4.1');
   $('staBadge').textContent = s.sta ? 'online' : 'hotspot';

@@ -1,5 +1,12 @@
 /* ============================================================
-   SprayBot - ESP32 Controller
+   SPRAYBOT v3.0  -  ESP32 Controller
+   ------------------------------------------------------------
+   File gabungan ini +- 2590 baris. Halaman web disimpan sebagai
+   raw string PROGMEM (cari: PAGE_HTML). Compiler tidak boleh
+   melihat <div> di luar string itu.
+   Kalau Arduino IDE menunjukkan > 3000 baris, atau error
+   "extended character" di baris ribuan, yang terbuka BUKAN file
+   ini. Tutup tab, buka ulang file yang benar.
    ------------------------------------------------------------
    Fitur:
    - ESP32 jadi hotspot sendiri (mode AP) -> buka 192.168.4.1
@@ -26,6 +33,8 @@
 #include "esp_timer.h"
 #include "web_ui.h"
 
+#define FW_VER "3.0"   // tampil di halaman web (tab Setelan > Tentang)
+
 /* ---------------- PIN ---------------- */
 // Driver A4988 (STEP/DIR). Motor: NEMA 17 4401, 12 V 1.7 A, 200 step/putaran.
 // Mikrostep diset lewat jumper fisik di modul: MS1=H, MS2=H, MS3=L -> 1/8.
@@ -33,7 +42,7 @@
 #define PIN_DIR       27   // arah putar     -> A4988 DIR
 #define PIN_EN        25   // enable driver (STEP/DIR/EN)
 
-/* Polaritas pin EN — beda driver beda arti:
+/* Polaritas pin EN - beda driver beda arti:
    A4988 / DRV8825 : EN aktif LOW  -> driver hidup saat pin LOW
    TB6600 / opto   : ENA aktif     -> motor DILEPAS, jadi driver hidup saat pin HIGH
    Kalau motor sama sekali tidak berputar padahal LED driver nyala, tukar
@@ -658,7 +667,7 @@ void staTick() {
   }
 
   if (!staTrying && (uint32_t)(millis() - staLastTry) > 30000UL) {
-    Serial.println("Mencoba connect ke WiFi tersimpan…");
+    Serial.println("Mencoba connect ke WiFi tersimpan...");
     WiFi.begin(staSsid.c_str(), prefs.getString("pass", "").c_str());
     staTrying  = true;
     staStartMs = millis();
@@ -730,6 +739,7 @@ void handleStatus() {
   j += ",\"limTop\":"      + String(digitalRead(PIN_LIM_TOP) == LOW ? "true" : "false");
   j += ",\"limBot\":"      + String(digitalRead(PIN_LIM_BOT) == LOW ? "true" : "false");
   j += ",\"motorOn\":"    + String(motorEnabled ? "true" : "false");
+  j += ",\"fw\":\"" + String(FW_VER) + "\"";
   int32_t spinLeft = 0;
   int spinPct = 0;
   if (spinOn) {

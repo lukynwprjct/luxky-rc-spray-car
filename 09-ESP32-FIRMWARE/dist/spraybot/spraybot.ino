@@ -1,5 +1,12 @@
 /* ============================================================
-   SprayBot - ESP32 Controller
+   SPRAYBOT v3.0  -  ESP32 Controller
+   ------------------------------------------------------------
+   File gabungan ini +- 2590 baris. Halaman web disimpan sebagai
+   raw string PROGMEM (cari: PAGE_HTML). Compiler tidak boleh
+   melihat <div> di luar string itu.
+   Kalau Arduino IDE menunjukkan > 3000 baris, atau error
+   "extended character" di baris ribuan, yang terbuka BUKAN file
+   ini. Tutup tab, buka ulang file yang benar.
    ------------------------------------------------------------
    Fitur:
    - ESP32 jadi hotspot sendiri (mode AP) -> buka 192.168.4.1
@@ -27,7 +34,7 @@
 /* ============================================================
    web_ui.h  -  Halaman dashboard SprayBot (PROGMEM)
 
-   Desain: diadaptasi dari "Corbel" (Code and Chill) — kartu kaca,
+   Desain: diadaptasi dari "Corbel" (Code and Chill) - kartu kaca,
    pill tab, gauge setengah lingkaran, tile berwarna, donut, toast.
    Ditulis ulang jadi HTML/CSS/JS biasa supaya bisa dilayani langsung
    oleh ESP32 tanpa build step, React, atau Tailwind.
@@ -475,7 +482,7 @@ footer{text-align:center;font-size:10.5px;color:var(--faint);padding:2px 0 8px}
       </div>
     </div>
 
-    <footer>SprayBot · ESP32 · v2.0</footer>
+    <footer>SprayBot · ESP32 · <span class="fwv">v3.0</span></footer>
   </section>
 
   <!-- ================= KONTROL ================= -->
@@ -563,7 +570,7 @@ footer{text-align:center;font-size:10.5px;color:var(--faint);padding:2px 0 8px}
       </div>
     </div>
 
-    <footer>SprayBot · ESP32 · v2.0</footer>
+    <footer>SprayBot · ESP32 · <span class="fwv">v3.0</span></footer>
   </section>
 
   <!-- ================= KALIBRASI ================= -->
@@ -627,7 +634,7 @@ footer{text-align:center;font-size:10.5px;color:var(--faint);padding:2px 0 8px}
       </div>
     </div>
 
-    <footer>SprayBot · ESP32 · v2.0</footer>
+    <footer>SprayBot · ESP32 · <span class="fwv">v3.0</span></footer>
   </section>
 
   <!-- ================= LAHAN ================= -->
@@ -671,7 +678,7 @@ footer{text-align:center;font-size:10.5px;color:var(--faint);padding:2px 0 8px}
       </div>
     </div>
 
-    <footer>SprayBot · ESP32 · v2.0</footer>
+    <footer>SprayBot · ESP32 · <span class="fwv">v3.0</span></footer>
   </section>
 
   <!-- ================= SETELAN ================= -->
@@ -725,13 +732,13 @@ footer{text-align:center;font-size:10.5px;color:var(--faint);padding:2px 0 8px}
     <div class="card">
       <div class="cardhead"><h2>Tentang</h2></div>
       <div class="note" style="margin-top:0">
-        <b>SprayBot v2.0</b> · ESP32 · stepper NEMA 17 + driver TB6600 · tangki 5 L.<br>
+        <b>SprayBot <span class="fwv">v3.0</span></b> · ESP32 · stepper NEMA 17 + driver TB6600 · tangki 5 L.<br>
         Satu motor di tengah memutar belt, kedua nozzle bergerak berlawanan arah
         (kanan turun saat kiri naik). Batas atas/bawah dibaca dari limit switch, bukan dari hitungan langkah.
       </div>
     </div>
 
-    <footer>SprayBot · ESP32 · v2.0</footer>
+    <footer>SprayBot · ESP32 · <span class="fwv">v3.0</span></footer>
   </section>
 
 </div>
@@ -967,6 +974,10 @@ function applyStatus(s) {
     const d = new Date(s.epoch * 1000);
     const hh = ('0' + d.getHours()).slice(-2), mm = ('0' + d.getMinutes()).slice(-2);
     if ($('clock')) $('clock').textContent = hh + ':' + mm;
+  }
+  if (s.fw) {
+    var fws = document.querySelectorAll('.fwv');
+    for (var fi = 0; fi < fws.length; fi++) fws[fi].textContent = 'v' + s.fw;
   }
   $('netinfo').textContent = s.sta ? (s.ssid + ' · ' + s.ip) : ('Hotspot ' + s.ap + ' · 192.168.4.1');
   $('staBadge').textContent = s.sta ? 'online' : 'hotspot';
@@ -1342,6 +1353,8 @@ setInterval(function () { if (!document.hidden) loadLogs(); }, 15000);
 )HTML";
 
 
+#define FW_VER "3.0"   // tampil di halaman web (tab Setelan > Tentang)
+
 /* ---------------- PIN ---------------- */
 // Driver A4988 (STEP/DIR). Motor: NEMA 17 4401, 12 V 1.7 A, 200 step/putaran.
 // Mikrostep diset lewat jumper fisik di modul: MS1=H, MS2=H, MS3=L -> 1/8.
@@ -1349,7 +1362,7 @@ setInterval(function () { if (!document.hidden) loadLogs(); }, 15000);
 #define PIN_DIR       27   // arah putar     -> A4988 DIR
 #define PIN_EN        25   // enable driver (STEP/DIR/EN)
 
-/* Polaritas pin EN — beda driver beda arti:
+/* Polaritas pin EN - beda driver beda arti:
    A4988 / DRV8825 : EN aktif LOW  -> driver hidup saat pin LOW
    TB6600 / opto   : ENA aktif     -> motor DILEPAS, jadi driver hidup saat pin HIGH
    Kalau motor sama sekali tidak berputar padahal LED driver nyala, tukar
@@ -1974,7 +1987,7 @@ void staTick() {
   }
 
   if (!staTrying && (uint32_t)(millis() - staLastTry) > 30000UL) {
-    Serial.println("Mencoba connect ke WiFi tersimpan…");
+    Serial.println("Mencoba connect ke WiFi tersimpan...");
     WiFi.begin(staSsid.c_str(), prefs.getString("pass", "").c_str());
     staTrying  = true;
     staStartMs = millis();
@@ -2046,6 +2059,7 @@ void handleStatus() {
   j += ",\"limTop\":"      + String(digitalRead(PIN_LIM_TOP) == LOW ? "true" : "false");
   j += ",\"limBot\":"      + String(digitalRead(PIN_LIM_BOT) == LOW ? "true" : "false");
   j += ",\"motorOn\":"    + String(motorEnabled ? "true" : "false");
+  j += ",\"fw\":\"" + String(FW_VER) + "\"";
   int32_t spinLeft = 0;
   int spinPct = 0;
   if (spinOn) {
