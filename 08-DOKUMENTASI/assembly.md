@@ -36,12 +36,21 @@ Ukuran final menunggu pengukuran mobil. Jangan potong besi sebelum parameter di 
 4. Setel tensioner: cukup kencang, jangan sampai bearing berdengung.
 5. Pastikan jalur belt tidak bergesekan dengan rangka.
 
-## 5. Stepper
-1. Pasang motor NEMA 17 4401 di dudukan (4 baut M3).
-2. Coupler ke poros pulley, kencangkan set screw.
-3. Pasang board A4988: VMOT 12 V + kapasitor 100 µF, VDD 3V3, set Vref 0,5 V.
+## 5. Stepper NEMA 23 + TB6600
+1. Pasang motor NEMA 23 (flange 57 mm) di dudukan dengan **4 baut M5/M6**,
+   jarak baut **47,14 mm** dan pilot **38,1 mm**. Jangan pakai pola NEMA 17
+   (31 mm, baut M3) — motor tidak akan masuk. Plat dudukan CAD perlu dilengkapi
+   lubang pola NEMA 23.
+2. Perhatikan diameter poros NEMA 23 (umumnya 6,35 mm / 8 mm). Pilih pulley GT2
+   20T dengan bore sesuai poros atau pakai coupler; pulley bore 5 mm milik BOM
+   NEMA 17 tidak akan pas.
+3. Pasang driver TB6600: VCC 12–24 V, PUL+ = GPIO26, DIR+ = GPIO27,
+   PUL−/DIR− = GND, ENA+/ENA− = kosong. Set DIP S1–S3 = `OFF ON OFF` (1/8) dan
+   S4–S6 = baris **3,0 A** sesuai tabel di badan modul. Lihat
+   `06-WIRING-DIAGRAM/wiring.md`.
 4. Tes putar pelan tanpa beban.
-5. Cek arah: perintah naik harus menaikkan Pilar 1; kalau kebalik, tukar IN1↔IN4.
+5. Cek arah: perintah naik harus menaikkan Pilar 1; kalau kebalik, tukar salah
+   satu pasangan kabel motor (A+↔A− atau B+↔B−).
 
 ## 6. Carriage + nozzle
 1. Pasang carriage ke guide.
@@ -59,7 +68,8 @@ Ukuran final menunggu pengukuran mobil. Jangan potong besi sebelum parameter di 
 
 ## 8. Elektronik
 1. Pasang box elektronik jauh dari air.
-2. Pasang ESP32, A4988, buck, relay, terminal.
+2. Pasang ESP32, TB6600, buck, relay, terminal. Pastikan suplai mampu
+   ≥ 4–5 A puncak (NEMA 23 3 A + pompa).
 3. Ikuti `06-WIRING-DIAGRAM/wiring.md`.
 4. Pasang E-Stop di tempat mudah dijangkau.
 5. Rapikan kabel, beri label.
@@ -81,7 +91,9 @@ Ukuran final menunggu pengukuran mobil. Jangan potong besi sebelum parameter di 
 6. Catat durasi dan hasil di log.
 
 ## Checklist keselamatan
-- [ ] A4988: VMOT 12 V, VDD 3V3, Vref 0,5 V, kapasitor 100 µF terpasang
+- [ ] TB6600: VCC 12–24 V, PUL+/DIR+ ke GPIO26/27, PUL−/DIR− ke GND, ENA kosong,
+      DIP 1/8 (`OFF ON OFF`) dan arus 3,0 A sesuai tabel modul
+- [ ] Motor NEMA 23 terpasang dengan pola baut 47,14 mm dan pulley bore sesuai poros
 - [ ] E-Stop berfungsi
 - [ ] Tidak ada kabel terbuka
 - [ ] Selang tidak bocor

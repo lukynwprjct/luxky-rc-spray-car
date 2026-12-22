@@ -4,6 +4,11 @@ Sumber data: `bom.csv`. Semua harga **ESTIMASI** pasar Indonesia, cek ulang saat
 
 > **Ini daftar rencana belanja, bukan barang yang sudah dibeli.** Belum ada pembelian tercatat.
 
+> **Catatan revisi:** hardware aktual memakai **NEMA 23 + TB6600**. Baris motor
+> (NEMA 17 4401), driver (A4988), dan pulley bore 5 mm di `bom.csv` masih versi
+> lama; perlu diganti ke NEMA 23 57 mm 3 A, TB6600, dan pulley/coupler bore sesuai
+> poros NEMA 23 (6,35/8 mm) beserta harga terbaru.
+
 ## Katalog visual
 ![Daftar komponen](bom-komponen.png)
 

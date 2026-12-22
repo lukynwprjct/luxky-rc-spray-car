@@ -12,16 +12,17 @@
    Upload: tombol Upload biasa (tidak perlu Huge APP)
    Serial Monitor: 115200
 
+   Motor : NEMA 23 + driver TB6600 (common cathode, ENA tidak dipakai)
    Gerakan: 5 detik naik -> diam 2 detik -> 5 detik turun -> ulang
-   Kecepatan: 800 langkah/detik, 1/8 mikrostep = 0,5 putaran/detik
+   Kecepatan: 800 langkah/detik, 1/8 microstep = 0,5 putaran/detik
    ============================================================ */
 
-#define PIN_STEP 26
-#define PIN_DIR  27
-#define PIN_EN   25
+#define PIN_STEP 26   // -> TB6600 PUL+
+#define PIN_DIR  27   // -> TB6600 DIR+
+#define PIN_EN   25   // ENA tidak disambung pada wiring final
 
-#define EN_ON     HIGH   // TB6600: ENA tidak dipasang pun tidak apa-apa
-#define EN_OFF    LOW
+#define EN_ON     LOW    // common cathode: LOW = driver hidup (ENA+ ke GPIO25)
+#define EN_OFF    HIGH   // kalau ENA tidak dipakai, GPIO25 tetap LOW dan aman
 
 #define SPS        800UL        // langkah per detik
 #define STEP_US    (1000000UL / SPS)   // 1250 us per langkah

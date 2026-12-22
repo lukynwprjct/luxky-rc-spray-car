@@ -9,9 +9,15 @@ Modul penyemprot tanaman untuk mobil RC yang sudah ada. Mobil asli tidak diubah;
 | Berat mobil RC | < 5 kg |
 | Tangki | **5 L (5 kg air)** |
 | Mekanisme | 2 pilar sejajar, belt GT2, 2 carriage berlawanan arah (1 stepper di tengah) |
-| Motor | NEMA 17 4401 12 V 1,7 A (0,42 Nm) + driver A4988 |
+| Motor | NEMA 23 57 mm ±3 A + driver TB6600 (1/8 microstep, maks 4.000 step/detik) |
 | Kontrol | ESP32, web UI (hotspot + WiFi), mode lahan |
 | Baterai | 12V |
+
+> **Revisi hardware NEMA 23 + TB6600:** firmware v5.1, `09-ESP32-FIRMWARE/README.md`,
+> `06-WIRING-DIAGRAM/wiring.md`, dan `08-DOKUMENTASI/assembly.md` sudah disesuaikan.
+> Dokumen analisis lama (`07-BILL-OF-MATERIALS/bom.*`, `08-DOKUMENTASI/feasibility.md`,
+> `08-DOKUMENTASI/laporan/`) masih memakai angka NEMA 17 4401 + A4988 sebagai
+> perbandingan/biaya dan perlu diperbarui terpisah untuk pembelian NEMA 23 + TB6600.
 
 ## Status
 - [x] Struktur proyek

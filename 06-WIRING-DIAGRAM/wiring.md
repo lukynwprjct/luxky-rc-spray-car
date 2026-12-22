@@ -6,9 +6,9 @@ Pin di bawah **sama persis dengan firmware** `09-ESP32-FIRMWARE/spraybot.ino`.
 
 | Fungsi | GPIO | Mode | Catatan |
 |---|---|---|---|
-| A4988 STEP | 26 | output | pulsa langkah |
-| A4988 DIR | 27 | output | arah putar |
-| A4988 EN | 25 | output | aktif LOW |
+| TB6600 PUL+ (STEP) | 26 | output | pulsa langkah |
+| TB6600 DIR+ | 27 | output | arah putar |
+| TB6600 ENA (EN) | 25 | output | tidak dipakai; ENA+/ENA− kosong |
 | (cadangan) | 14 | — | bebas, tidak dipakai |
 | Limit atas | 32 | INPUT_PULLUP | NO ke GND, tekan = LOW |
 | Limit bawah | 33 | INPUT_PULLUP | NO ke GND, tekan = LOW |
@@ -22,123 +22,71 @@ Pin di bawah **sama persis dengan firmware** `09-ESP32-FIRMWARE/spraybot.ino`.
 
 Jangan pakai GPIO 6–11 (flash), 0/2/12/15 (strapping saat boot), 34–39 (input-only, tanpa pull-up internal).
 
-## 2. Motor NEMA 17 4401 + driver A4988
+## 2. Motor NEMA 23 + driver TB6600
 
-```
-                  A4988                     NEMA 17 4401
-ESP32 26 ──────── STEP
-ESP32 27 ──────── DIR
-ESP32 25 ──────── EN  (aktif LOW)
-ESP32 3V3 ─────── VDD
-ESP32 GND ─────── GND (logika)
-                  VMOT ────── +12V baterai
-                  GND  ────── GND baterai
-                  ┌── 100µF / 25V ──┐   (antara VMOT dan GND, dekat modul)
-                  1A ── kumparan A (1–3 Ω)
-                  1B ── kumparan A
-                  2A ── kumparan B
-                  2B ── kumparan B
-                  MS1 ── HIGH
-                  MS2 ── HIGH
-                  MS3 ── LOW        (mikrostep 1/8)
-                  RESET ── SLEEP ── HIGH
-```
+Acuan gambar: **`cara-pasang-6.png`** (wiring final, common cathode) dan
+**`cara-pasang-4.png`** (setelan DIP + urutan tes).
 
-- **Vref wajib disetel**: `Vref = I × 0,4` (Rsense 0,05 Ω). 1,7 A → 0,68 V.
-  Mulai dari **0,50 V** (±1,25 A), naikkan hanya bila motor slip.
-- **Kapasitor 100 µF** antara VMOT dan GND wajib ada — tanpa ini driver sering mati saat motor start.
-- **Heatsink** wajib. A4988 tanpa pendingin pada 1,7 A akan overheat.
-- Urutan kabel motor: cari pasangan dengan multimeter (kontinu ±1–3 Ω). Satu pasangan ke
-  1A/1B, pasangan lain ke 2A/2B. Kalau arah terbalik, tukar salah satu pasangan.
-- Motor **tidak boleh dicabut/dicolok saat daya menyala** — driver langsung rusak.
-- Firmware: 1 pulsa = 1 langkah (1/8 mikrostep = 1600 step/putaran), pin EN dimatikan
-  otomatis 0,9 detik setelah motor berhenti supaya tidak panas.
+| Terminal TB6600 | Sambung ke | Keterangan |
+|---|---|---|
+| PUL+ | GPIO26 | pulsa langkah dari ESP32 |
+| DIR+ | GPIO27 | arah putar |
+| PUL− dan DIR− | GND ESP32 (disatukan) | common cathode |
+| ENA+, ENA− | **kosong** | driver selalu aktif |
+| VCC | +12–24 V PSU/baterai (9–42 V) | jangan 5 V |
+| GND | − PSU | ground bersama ESP32 |
+| A+ / A− | satu kumparan motor | cek pasangan dengan multimeter |
+| B+ / B− | kumparan motor lainnya | cek pasangan dengan multimeter |
 
+- Tidak ada potensiometer/Vref. Arus dan microstep diatur lewat 6 DIP switch.
+- **Jangan cabut/colok kabel motor saat daya nyala** — driver bisa rusak.
+- Firmware memakai `MOTOR_USE_EN 0`: ENA tidak disambung, GPIO25 dibiarkan LOW,
+  driver tetap aktif saat diam supaya carriage vertikal tidak turun sendiri.
+- Gambar `cara-pasang-1..3` adalah versi LAMA (common anode, memakai ENA dan
+  pin 5V) — jangan dipakai lagi. `cara-pasang-5` adalah kartu NEMA 17 lama.
 
-## 2b. Driver opto TB6600-style (modul DC 9–42 V)
+### DIP microstep (S1 S2 S3)
 
-Modul hitam bertuliskan *Microstep Driver* dengan terminal **ENA± / DIR± / PUL±**.
-Tidak ada potensiometer — arus dan mikrostep disetel lewat DIP switch.
+Tabel umum modul TB6600/TB67S109 (cocokkan dengan tabel di badan modul):
 
-
-
-### Wiring final (berlaku sekarang)
-
-`cara-pasang-6.png` = acuan tunggal, sesuai firmware (`EN_LEVEL_ON HIGH`,
-common cathode, ENA tidak dipakai):
-
-| Terminal driver | Sambung ke |
-|---|---|
-| PUL+ | GPIO26 |
-| DIR+ | GPIO27 |
-| PUL− dan DIR− | GND ESP32 (disatukan) |
-| ENA+, ENA− | kosong |
-| VCC | +14,5 V PSU (12–24 V) |
-| GND | − PSU |
-| A+ / A− | satu kumparan motor |
-| B+ / B− | kumparan motor lainnya |
-
-Gambar `cara-pasang-1..3` adalah versi LAMA (common anode, memakai ENA dan
-pin 5V) — jangan dipakai lagi.
-
-### Gambar panduan (untuk pemula)
-
-| File | Isi |
-|---|---|
-| `cara-pasang-1.png` | kabel dari ESP32 + power supply ke driver (lubang 1–6, 11, 12) |
-| `cara-pasang-2.png` | 4 kabel motor ke driver (lubang 7–10) |
-| `cara-pasang-3.png` | urutan sekrup blok hijau, dari atas ke bawah |
-
-Buat ulang dengan `python3 buat_gambar_wiring.py`.
-
-### DIP mikrostep (S1 S2 S3)
-
-| Mikrostep | Pulse/rev | S1 | S2 | S3 |
+| Microstep | Pulse/rev | S1 | S2 | S3 |
 |---|---|---|---|---|
-| 1 | 200 | ON | OFF | ON |
-| 2A | 400 | ON | ON | OFF |
-| 2B | 400 | OFF | ON | ON |
-| 4 | 800 | OFF | OFF | ON |
-| **8** | **1600** | **ON** | **OFF** | **OFF** |
-| 16 | 3200 | OFF | ON | OFF |
+| 1 | 200 | ON | ON | OFF |
+| 2/A | 400 | ON | OFF | ON |
+| 2/B | 400 | OFF | ON | ON |
+| 4 | 800 | ON | OFF | OFF |
+| **8** | **1600** | **OFF** | **ON** | **OFF** |
+| 16 | 3200 | OFF | OFF | ON |
 | 32 | 6400 | OFF | OFF | OFF |
+| NC | — | ON | ON | ON |
 
 Pakai **1/8 (1600 pulse/rev)** supaya sama dengan firmware: 40 step/mm,
-1200 mm = 48.000 step.
+1200 mm = 48.000 step. Kalau tabel di modul berbeda, ikuti tabel modul; kalau
+microstep diubah, ubah `MM_PER_STEP` di `web_ui.h` dan lakukan `Set Max` ulang.
 
 ### DIP arus (S4 S5 S6)
+
+Tabel umum modul TB6600 (urutan bisa beda antar batch — **ikuti tabel di badan
+modul**):
 
 | Arus | Peak | S4 | S5 | S6 |
 |---|---|---|---|---|
 | 1,0 A | 1,2 A | ON | OFF | ON |
 | 1,5 A | 1,7 A | ON | ON | OFF |
 | 2,0 A | 2,2 A | ON | OFF | OFF |
+| 2,5 A | 2,7 A | OFF | ON | ON |
+| **3,0 A (NEMA 23)** | **3,2 A** | **OFF** | **ON** | **OFF** |
+| 3,5 A | 4,0 A | OFF | OFF | OFF |
 
-Cocokkan dengan tabel yang tercetak di badan modul — urutan bisa beda antar batch.
+NEMA 23 (mis. 57DNH 3 A) perlu baris **3,0 A**. Kalau masih di 1,0/1,5 A motor
+hanya getar atau diam. Jangan melebihi rating motor dan maksimum TB6600 (3,5 A
+kontinu). Ubah DIP hanya saat daya mati.
 
-### Wiring common anode 5 V
+### Catatan sinyal 3,3 V
 
-| Driver | ESP32 / daya |
-|---|---|
-| PUL+ | **5 V** |
-| PUL− | GPIO26 |
-| DIR+ | **5 V** |
-| DIR− | GPIO27 |
-| ENA+ | **5 V** |
-| ENA− | GPIO25 |
-| VCC | 5 V |
-| GND | GND |
-| A+ / A− | kumparan A (hasil ukur multimeter) |
-| B+ / B− | kumparan B |
-| V+ / V− | 12 V baterai / PSU |
-
-- Jangan beri 3,3 V ke PUL+/DIR+/ENA+; opto butuh ±10–15 mA, 5 V lebih andal.
-- Dengan common anode, sinyal jadi aktif-LOW. Firmware tetap mengeluarkan
-  1 pulsa per step, jadi jumlah langkah tidak berubah.
-- Polaritas EN berbeda dari A4988. Firmware punya `EN_LEVEL_ON` (default HIGH
-  untuk driver opto; ubah ke LOW untuk A4988).
-- Kalau motor diam total padahal LED driver nyala: lepas kabel ENA− dulu
-  (driver jadi selalu aktif) untuk memastikan bukan masalah enable.
+GPIO ESP32 mengeluarkan 3,3 V. Sebagian besar opto TB6600 masih terbaca, tetapi
+kalau langkah hilang di kecepatan tinggi tambahkan level shifter 3,3 V → 5 V
+atau pakai wiring common anode 5 V lama. Jangan beri 5 V langsung ke GPIO ESP32.
 
 ## 3. Limit switch
 
@@ -207,13 +155,19 @@ Float switch memutus coil relay, bukan arus pompa.
 ```
 Baterai 12V ──┬── Relay pompa ── Pompa 12V
               ├── Relay solenoid ── Solenoid NC 12V
-              ├── A4988 VMOT ── NEMA 17 (1,7 A)
-              └── Buck 12V→5V ──┬── ESP32 (5V/VIN)
-                                  └── VDD A4988 (3V3 juga boleh)
+              ├── TB6600 VCC/GND ── NEMA 23 (3,0 A setting DIP)
+              └── Buck 12V→5V ── ESP32 (5V/VIN)
 GND semua titik disatukan (star ground).
 Dioda flyback di pompa & solenoid.
 Kapasitor 1000 µF di rail 12V dekat pompa.
 ```
+
+- TB6600 menerima **9–42 V**. Untuk NEMA 23, 24 V memberi torsi kecepatan
+  lebih baik; kalau memakai suplai motor terpisah 24 V, GND-nya tetap disatukan
+  dengan GND ESP32 dan baterai.
+- Aki 12 V 5 Ah bisa dipakai untuk uji singkat, tetapi tarikan motor 3 A + pompa
+  bisa membuat tegangan turun. Pastikan sumber daya mampu ≥ 4–5 A puncak.
+- Pasang kapasitor elektrolit 470–1000 µF dekat terminal VCC/GND TB6600.
 
 Tanpa fuse, arus hubung singkat bisa membakar kabel. Kalau mau proteksi tanpa holder:
 pasang **fuse blade 10 A** langsung di kabel positif baterai, crimp, dibungkus heat shrink.
@@ -225,8 +179,11 @@ pasang **fuse blade 10 A** langsung di kabel positif baterai, crimp, dibungkus h
 
 ## 8. Cek sebelum nyala
 
-1. Polaritas baterai.
-2. A4988: VMOT = 12 V, VDD = 3V3, kapasitor 100 µF terpasang, Vref ≈ 0,5 V.
-3. Kabel motor terpasang sebelum daya dinyalakan.
-4. Tidak ada kabel motor/pompa yang pendek.
-5. Uji pakai air, bukan pestisida.
+1. Polaritas baterai/PSU.
+2. TB6600: VCC = 12–24 V (bukan 5 V), GND motor & ESP32 disatukan; PUL+ = GPIO26,
+   DIR+ = GPIO27, PUL−/DIR− = GND; ENA+/ENA− kosong.
+3. DIP S1–S3 = `OFF ON OFF` (1/8 microstep) dan S4–S6 = baris 3,0 A sesuai
+   tabel di badan modul. Ubah DIP hanya saat daya mati.
+4. Kabel motor A+/A− dan B+/B− terpasang benar sebelum daya dinyalakan.
+5. Tidak ada kabel motor/pompa yang pendek.
+6. Uji pakai air, bukan pestisida.

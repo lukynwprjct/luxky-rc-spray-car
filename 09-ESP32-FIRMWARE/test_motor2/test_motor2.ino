@@ -15,15 +15,16 @@
    TAHAP 4 1600 langkah/detik  (1,00 putaran/detik)
    TAHAP 5  400 langkah/detik  arah kebalik
 
-   Tiap tahap = 1 putaran penuh (1600 langkah pada 1/8 mikrostep).
+   Motor : NEMA 23 + driver TB6600 (common cathode, ENA tidak dipakai)
+   Tiap tahap = 1 putaran penuh (1600 langkah pada 1/8 microstep).
    Serial menampilkan nama tahap sebelum bergerak.
    ============================================================ */
 
-#define PIN_STEP 26
-#define PIN_DIR  27
-#define PIN_EN   25
+#define PIN_STEP 26   // -> TB6600 PUL+
+#define PIN_DIR  27   // -> TB6600 DIR+
+#define PIN_EN   25   // ENA tidak disambung pada wiring final
 
-#define EN_ON   HIGH
+#define EN_ON   LOW            // common cathode: LOW = driver hidup (ENA+ ke GPIO25)
 #define PULSE_US 30UL          // lebar pulsa, lebar = aman untuk opto
 
 static const uint16_t STEPS_REV = 1600;   // 1 putaran penuh @ 1/8 mikrostep

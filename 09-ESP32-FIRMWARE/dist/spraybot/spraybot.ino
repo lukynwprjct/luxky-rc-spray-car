@@ -1,5 +1,5 @@
 /* ============================================================
-   SPRAYBOT v3.0  -  ESP32 Controller
+   SPRAYBOT v5.1  -  ESP32 Controller
    ------------------------------------------------------------
    File gabungan ini +- 2590 baris. Halaman web disimpan sebagai
    raw string PROGMEM (cari: PAGE_HTML). Compiler tidak boleh
@@ -11,6 +11,7 @@
    Fitur:
    - ESP32 jadi hotspot sendiri (mode AP) -> buka 192.168.4.1
    - Bisa atur WiFi tujuan dari halaman web (pindah lokasi)
+   - Stepper NEMA 23 + driver TB6600 (1/8 microstep, maks 4.000 step/detik)
    - Stepper naik/turun, kecepatan naik & turun diatur terpisah
    - Pompa via relay, durasi bisa diatur
    - Tombol RUN: pompa + stepper jalan bersamaan
@@ -482,7 +483,7 @@ footer{text-align:center;font-size:10.5px;color:var(--faint);padding:2px 0 8px}
       </div>
     </div>
 
-    <footer>SprayBot · ESP32 · <span class="fwv">v3.0</span></footer>
+    <footer>SprayBot · ESP32 · <span class="fwv">v5.1</span></footer>
   </section>
 
   <!-- ================= KONTROL ================= -->
@@ -570,7 +571,7 @@ footer{text-align:center;font-size:10.5px;color:var(--faint);padding:2px 0 8px}
       </div>
     </div>
 
-    <footer>SprayBot · ESP32 · <span class="fwv">v3.0</span></footer>
+    <footer>SprayBot · ESP32 · <span class="fwv">v5.1</span></footer>
   </section>
 
   <!-- ================= KALIBRASI ================= -->
@@ -600,7 +601,7 @@ footer{text-align:center;font-size:10.5px;color:var(--faint);padding:2px 0 8px}
       <p class="hint" id="timingHint">Naik 40s · turun 38s</p>
       <div class="note">
         Ukur dengan stopwatch: tekan <b>Home</b> (paling bawah), lalu <b>Naik</b> sampai mentok atas.
-        Isi durasi itu di sini. Motor tidak bisa lebih cepat dari <b id="minMove">7,2</b> detik penuh.
+        Isi durasi itu di sini. Motor tidak bisa lebih cepat dari <b id="minMove">12</b> detik penuh.
       </div>
     </div>
 
@@ -634,7 +635,7 @@ footer{text-align:center;font-size:10.5px;color:var(--faint);padding:2px 0 8px}
       </div>
     </div>
 
-    <footer>SprayBot · ESP32 · <span class="fwv">v3.0</span></footer>
+    <footer>SprayBot · ESP32 · <span class="fwv">v5.1</span></footer>
   </section>
 
   <!-- ================= LAHAN ================= -->
@@ -678,7 +679,7 @@ footer{text-align:center;font-size:10.5px;color:var(--faint);padding:2px 0 8px}
       </div>
     </div>
 
-    <footer>SprayBot · ESP32 · <span class="fwv">v3.0</span></footer>
+    <footer>SprayBot · ESP32 · <span class="fwv">v5.1</span></footer>
   </section>
 
   <!-- ================= SETELAN ================= -->
@@ -732,13 +733,13 @@ footer{text-align:center;font-size:10.5px;color:var(--faint);padding:2px 0 8px}
     <div class="card">
       <div class="cardhead"><h2>Tentang</h2></div>
       <div class="note" style="margin-top:0">
-        <b>SprayBot <span class="fwv">v3.0</span></b> · ESP32 · stepper NEMA 17 + driver TB6600 · tangki 5 L.<br>
+        <b>SprayBot <span class="fwv">v5.1</span></b> · ESP32 · stepper NEMA 23 + driver TB6600 · tangki 5 L.<br>
         Satu motor di tengah memutar belt, kedua nozzle bergerak berlawanan arah
         (kanan turun saat kiri naik). Batas atas/bawah dibaca dari limit switch, bukan dari hitungan langkah.
       </div>
     </div>
 
-    <footer>SprayBot · ESP32 · <span class="fwv">v3.0</span></footer>
+    <footer>SprayBot · ESP32 · <span class="fwv">v5.1</span></footer>
   </section>
 
 </div>
@@ -1068,7 +1069,7 @@ function refresh() {
 }
 
 /* ---------- jog: tap = langkah, tahan = jalan ---------- */
-const MM_PER_STEP = 0.025;         // 40 langkah = 1 mm
+const MM_PER_STEP = 0.025;         // 40 langkah = 1 mm (1/8 microstep + pulley GT2 20T)
 let STEP_MM = parseFloat(LS.getItem('sb-step') || '10');
 const HOLD_MS = 220;
 
@@ -1353,22 +1354,31 @@ setInterval(function () { if (!document.hidden) loadLogs(); }, 15000);
 )HTML";
 
 
-#define FW_VER "3.0"   // tampil di halaman web (tab Setelan > Tentang)
+#define FW_VER "5.1"   // tampil di halaman web (tab Setelan > Tentang)
 
 /* ---------------- PIN ---------------- */
-// Driver A4988 (STEP/DIR). Motor: NEMA 17 4401, 12 V 1.7 A, 200 step/putaran.
-// Mikrostep diset lewat jumper fisik di modul: MS1=H, MS2=H, MS3=L -> 1/8.
-#define PIN_STEP      26   // pulsa langkah  -> A4988 STEP
-#define PIN_DIR       27   // arah putar     -> A4988 DIR
-#define PIN_EN        25   // enable driver (STEP/DIR/EN)
+// Driver TB6600 + motor NEMA 23 (200 step/putaran, 1,8 derajat).
+// Mikrostep TB6600 diset lewat DIP S1-S3: OFF, ON, OFF -> 1/8 (1600 step/putaran).
+// Cek tabel yang tercetak di badan modul karena urutan DIP bisa beda batch.
+#define PIN_STEP      26   // pulsa langkah  -> TB6600 PUL+
+#define PIN_DIR       27   // arah putar     -> TB6600 DIR+
+#define PIN_EN        25   // ENA driver (tidak dipakai pada wiring final)
 
-/* Polaritas pin EN - beda driver beda arti:
-   A4988 / DRV8825 : EN aktif LOW  -> driver hidup saat pin LOW
-   TB6600 / opto   : ENA aktif     -> motor DILEPAS, jadi driver hidup saat pin HIGH
-   Kalau motor sama sekali tidak berputar padahal LED driver nyala, tukar
-   kedua nilai di bawah ini lalu upload ulang. */
-#define EN_LEVEL_ON    HIGH    // TB6600/opto. A4988 -> ganti jadi LOW
-#define EN_LEVEL_OFF   LOW     // TB6600/opto. A4988 -> ganti jadi HIGH
+/* ENA / enable driver.
+   Wiring final cara-pasang-6 (TB6600 common cathode):
+     PUL+ -> GPIO26, DIR+ -> GPIO27, PUL-/DIR- -> GND
+     ENA+ dan ENA- KOSONG -> driver selalu aktif.
+   Karena itu MOTOR_USE_EN = 0: GPIO25 dibiarkan LOW dan tidak dipakai.
+   Ini disengaja: kalau ENA dipakai untuk melepas motor saat idle, carriage
+   lift vertikal bisa turun sendiri karena kehilangan torsi tahan.
+
+   Kalau memakai A4988/DRV8825, atau TB6600 dengan ENA disambung:
+     ENA+ -> GPIO25, ENA- -> GND (common cathode)
+     set MOTOR_USE_EN = 1, EN_LEVEL_ON = LOW, EN_LEVEL_OFF = HIGH.
+   Untuk A4988/DRV8825 (EN aktif LOW) nilainya sama: ON=LOW, OFF=HIGH. */
+#define MOTOR_USE_EN   0
+#define EN_LEVEL_ON    LOW
+#define EN_LEVEL_OFF   HIGH
 #define PIN_LIM_TOP   32   // limit switch atas  (NO ke GND)
 #define PIN_LIM_BOT   33   // limit switch bawah (NO ke GND)
 #define PIN_PUMP      13   // relay pompa
@@ -1382,14 +1392,17 @@ setInterval(function () { if (!document.hidden) loadLogs(); }, 15000);
 #define HAS_WARN_FLOAT 0   // 1 = ada sensor float kedua (opsional)
 
 /* Lebar pulsa STEP.
-   A4988 / DRV8825 : cukup 2-5 us
    TB6600 / opto  : opto-coupler lambat, 5 us sering TIDAK terbaca
                     -> gejala: motor bergetar/dengung tapi tidak berputar.
-   Pakai 20 us: aman untuk semua driver, masih muat di 6.666 step/detik. */
+   Pakai 20 us: aman untuk opto TB6600.
+   TB6600 butuh minimal ~2,5 us; sisa waktu interval masih cukup untuk low time. */
 #define STEP_PULSE_US  20UL
-// interval tercepat 150 us = 6.666 step/detik (batas aman ESP32 + digitalWrite)
-#define MOTOR_MIN_US   150UL
-// motor dimatikan (EN HIGH) kalau diam lebih dari ini -> tidak panas, tidak buang arus
+// Batas kecepatan NEMA 23 + TB6600: interval tercepat 250 us = 4.000 step/detik.
+// Di atas ini NEMA 23 pada 12-14,5 V sering kehilangan langkah (terutama saat beban).
+// Naikkan hanya kalau PSU 24 V dan motor sudah diuji tidak slip.
+#define MOTOR_MIN_US   250UL
+#define MOTOR_MAX_SPS  (1000000UL / MOTOR_MIN_US)
+// Hanya dipakai kalau MOTOR_USE_EN = 1: lepas motor setelah diam selama ini.
 #define EN_IDLE_MS     900UL
 
 // kapasitas tangki: 5 L / 3 L per menit = 100 detik pompa penuh
@@ -1407,11 +1420,11 @@ WebServer   server(80);
 DNSServer   dns;
 
 // setting (tersimpan di NVS)
-// 1/8 mikrostep + pulley GT2 20T = 1600 step/putaran = 40 step/mm
-// 1200 mm langkah penuh -> 48.000 step
+// 1/8 microstep + pulley GT2 20T = 1600 step/putaran = 40 step/mm
+// 1200 mm langkah penuh -> 48.000 step (berlaku sama untuk NEMA 23 1,8 derajat)
 uint32_t maxSteps   = 48000;
-uint32_t speedUp    = 1200;     // step/detik jog manual naik
-uint32_t speedDown  = 1500;     // step/detik jog manual turun
+uint32_t speedUp    = 1200;     // step/detik jog manual naik (45 rpm)
+uint32_t speedDown  = 1500;     // step/detik jog manual turun (56 rpm)
 uint32_t pumpSec    = 10;      // durasi tes pompa manual (detik)
 
 // kalibrasi durasi (semua diatur dari web, disimpan NVS)
@@ -1517,8 +1530,8 @@ String jsonEsc(const String& s) {
 }
 
 uint32_t spsToInterval(uint32_t sps) {
-  if (sps < 50)   sps = 50;
-  if (sps > 6000) sps = 6000;            // maks 6.666 step/detik (NEMA 17)
+  if (sps < 50) sps = 50;
+  if (sps > MOTOR_MAX_SPS) sps = MOTOR_MAX_SPS;   // batas NEMA 23 + TB6600
   uint32_t us = 1000000UL / sps;
   if (us < MOTOR_MIN_US) us = MOTOR_MIN_US;
   return us;
@@ -1545,7 +1558,7 @@ uint32_t effectiveMs(uint32_t ms) {
    SIMPAN / MUAT SETTING
    ============================================================ */
 void saveSettings() {
-  // key "V2": motor diganti NEMA 17, kalibrasi lama (geared 5V) tidak valid
+  // key "V2": kalibrasi mekanik (1/8 microstep, GT2 20T); tetap berlaku untuk NEMA 23
   prefs.putUInt("maxStepsV2", maxSteps);
   prefs.putUInt("speedUpV2", speedUp);
   prefs.putUInt("speedDownV2", speedDown);
@@ -1597,16 +1610,18 @@ void onArrive();
 void stopPumpCycle();
 
 /* ============================================================
-   MOTOR STEPPER (non-blocking, driver A4988 STEP/DIR)
+   MOTOR STEPPER (non-blocking, driver TB6600 STEP/DIR)
    ============================================================ */
 void motorEnable(bool en) {
+#if !MOTOR_USE_EN
+  // ENA tidak disambung: TB6600 selalu aktif, GPIO25 tidak dipakai.
+  (void)en;
+  motorEnabled = true;
+#else
   if (en == motorEnabled) return;
   motorEnabled = en;
-  if (en) {
-    digitalWrite(PIN_EN, EN_LEVEL_ON);  // driver hidup
-  } else {
-    digitalWrite(PIN_EN, EN_LEVEL_OFF); // driver mati = motor bebas, tidak panas
-  }
+  digitalWrite(PIN_EN, en ? EN_LEVEL_ON : EN_LEVEL_OFF);
+#endif
 }
 
 void stopMotor() {
@@ -1664,7 +1679,7 @@ void startMove(long target, uint32_t intervalUs) {
 
   digitalWrite(PIN_DIR, dir > 0 ? HIGH : LOW);
   stepIntervalUs = intervalUs;
-  digitalWrite(PIN_EN, EN_LEVEL_ON);
+  motorEnable(true);
   motorEnabled   = true;
   lastStepUs     = micros();
   moving         = true;
@@ -1678,7 +1693,7 @@ void startSpin(uint8_t d, uint32_t ms, uint32_t sps) {
   dir = d ? 1 : -1;
   digitalWrite(PIN_DIR, dir > 0 ? HIGH : LOW);
   stepIntervalUs = spsToInterval(sps);
-  digitalWrite(PIN_EN, EN_LEVEL_ON);
+  motorEnable(true);
   motorEnabled   = true;
   lastStepUs     = micros();
   lastMoveMs     = millis();
@@ -1691,7 +1706,7 @@ void startSpin(uint8_t d, uint32_t ms, uint32_t sps) {
 
 void motionTick() {
   if (!moving) {
-    if (motorEnabled && (uint32_t)(millis() - lastMoveMs) > EN_IDLE_MS)
+    if (MOTOR_USE_EN && motorEnabled && (uint32_t)(millis() - lastMoveMs) > EN_IDLE_MS)
       motorEnable(false);
     return;
   }
@@ -1706,7 +1721,7 @@ void motionTick() {
   if ((uint32_t)(now - lastStepUs) >= stepIntervalUs) {
     lastStepUs += stepIntervalUs;
 
-    // satu pulsa STEP: HIGH -> tunggu 5 us -> LOW
+    // satu pulsa STEP: HIGH -> tunggu STEP_PULSE_US -> LOW
     digitalWrite(PIN_STEP, HIGH);
     delayMicroseconds(STEP_PULSE_US);
     digitalWrite(PIN_STEP, LOW);
@@ -2115,11 +2130,11 @@ void handleJog() {
 void handleSpeed() {
   if (server.hasArg("up")) {
     int v = server.arg("up").toInt();
-    if (v >= 100 && v <= 8000) speedUp = v;
+    if (v >= 100 && v <= (int)MOTOR_MAX_SPS) speedUp = v;
   }
   if (server.hasArg("down")) {
     int v = server.arg("down").toInt();
-    if (v >= 100 && v <= 8000) speedDown = v;
+    if (v >= 100 && v <= (int)MOTOR_MAX_SPS) speedDown = v;
   }
   saveSettings();
   server.send(200, "application/json", "{\"ok\":true}");
@@ -2137,8 +2152,7 @@ void handleHome() {
   lastStepUs  = micros();
   moving      = true;
   lastMoveMs  = millis();
-  motorEnabled = true;
-  digitalWrite(PIN_EN, EN_LEVEL_ON);
+  motorEnable(true);
   server.send(200, "application/json", "{\"ok\":true}");
 }
 
@@ -2265,7 +2279,7 @@ void handleSpin() {
   if (sec > 7200.0f) sec = 7200.0f;        // 2 jam
   uint8_t d  = (server.arg("dir") == "down") ? 0 : 1;
   uint32_t sps = server.hasArg("sps") ? (uint32_t)server.arg("sps").toInt() : 0;
-  if (sps < 50 || sps > 6000) sps = d ? speedUp : speedDown;
+  if (sps < 50 || sps > MOTOR_MAX_SPS) sps = d ? speedUp : speedDown;
   startSpin(d, (uint32_t)(sec * 1000.0f), sps);
   server.send(200, "application/json",
     "{\"ok\":true,\"sec\":" + String(sec, 1) + ",\"dir\":\"" + String(d ? "up" : "down") + "\"}");
@@ -2385,7 +2399,9 @@ void handleStep() {
   if (n < 1) n = 1;
   if (n > 200000L) n = 200000L;
   int d = server.hasArg("d") ? server.arg("d").toInt() : 1;
-  int sps = server.hasArg("sps") ? server.arg("sps").toInt() : 800;
+  uint32_t sps = server.hasArg("sps") ? (uint32_t)server.arg("sps").toInt() : 800;
+  if (sps < 50) sps = 50;
+  if (sps > MOTOR_MAX_SPS) sps = MOTOR_MAX_SPS;
 
   long target = curPos + (d >= 0 ? n : -n);
   if (target < 0) target = 0;
@@ -2398,10 +2414,10 @@ void handleStep() {
   spinOn     = false;
   mode       = MODE_JOG;
   jogStartMs = millis();
-  startMove(target, spsToInterval((uint32_t)sps));
+  startMove(target, spsToInterval(sps));
   server.send(200, "application/json",
     "{\"ok\":true,\"from\":" + String(curPos) + ",\"to\":" + String(target) +
-    ",\"sps\":" + String(sps) + "}");
+    ",\"sps\":" + String((unsigned long)sps) + "}");
 }
 
 void handleTank() {
@@ -2433,7 +2449,13 @@ void setup() {
   pinMode(PIN_LED_R, OUTPUT);
   pinMode(PIN_BUZZER, OUTPUT);
 
+#if MOTOR_USE_EN
   digitalWrite(PIN_EN, EN_LEVEL_OFF);   // driver OFF dulu
+  motorEnabled = false;
+#else
+  digitalWrite(PIN_EN, LOW);            // ENA tidak dipakai (TB6600 selalu aktif)
+  motorEnabled = true;                  // status motorOn = driver aktif
+#endif
   digitalWrite(PIN_STEP, LOW);
   digitalWrite(PIN_DIR, LOW);
   digitalWrite(PIN_PUMP, LOW);

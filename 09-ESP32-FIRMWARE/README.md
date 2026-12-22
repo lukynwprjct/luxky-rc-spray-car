@@ -24,7 +24,7 @@ tanpa perlu WiFi router.
 |---|---|
 | Hotspot sendiri | SSID `SprayBot-XXXX`, password `spraybot123`, buka `192.168.4.1` |
 | Config WiFi dari web | Simpan SSID/password, ESP32 restart & connect otomatis |
-| Stepper naik/turun | NEMA 17 4401 + A4988 (STEP/DIR), durasi dalam **detik** (0,5–600 s) |
+| Stepper naik/turun | NEMA 23 + TB6600 (STEP/DIR), 1/8 microstep, durasi dalam **detik** |
 | Kalibrasi | `Home` (cari titik nol) + `Set Max` + durasi naik/turun/jeda disimpan di NVS |
 | Pompa | Relay, siklus **nyala X detik / mati Y detik** bisa diatur |
 | RUN | Pompa + stepper jalan bersamaan, jumlah bolak-balik bisa diatur |
@@ -39,71 +39,70 @@ tanpa perlu WiFi router.
 
 ## 2. Wiring
 
-### Motor NEMA 17 4401 + driver A4988
+### Motor NEMA 23 + driver TB6600 (wiring final `cara-pasang-6`)
 
-| A4988 | ESP32 | Keterangan |
+| TB6600 | ESP32 / daya | Keterangan |
 |---|---|---|
-| STEP | GPIO26 | pulsa langkah |
-| DIR | GPIO27 | arah putar |
-| EN | GPIO25 | aktif **LOW** |
-| VDD | 3V3 | logika driver (3,0–5,5 V, aman untuk ESP32) |
-| GND | GND | ground bersama |
-| VMOT | **12 V** baterai | daya motor |
-| GND (sebelah VMOT) | GND | ground daya |
-| 1A / 1B / 2A / 2B | motor | pasangan kumparan, jangan tertukar |
-| MS1 / MS2 / MS3 | H / H / L | jumper fisik = mikrostep 1/8 |
-| RESET + SLEEP | disambung | keduanya ke 5 V/3V3, jangan dibiarkan lepas |
+| PUL+ | GPIO26 | pulsa langkah |
+| DIR+ | GPIO27 | arah putar |
+| PUL− dan DIR− | GND ESP32 | disatukan (common cathode) |
+| ENA+ dan ENA− | **kosong** | driver selalu aktif |
+| VCC | +12–24 V PSU/baterai (9–42 V) | jangan 5 V; 24 V lebih baik untuk torsi NEMA 23 |
+| GND | − PSU | ground bersama ESP32 |
+| A+ / A− | kumparan A | cek pasangan dengan multimeter |
+| B+ / B− | kumparan B | cek pasangan dengan multimeter |
 
-Wajib:
+**DIP switch (6 saklar):**
 
-1. **Kapasitor 100 µF / 25 V** antara VMOT dan GND, sedekat mungkin dengan modul.
-   Tanpa ini driver bisa mati saat motor mulai berputar.
-2. **Setel Vref** sebelum motor dipakai:
-   ```text
-   Vref = I_target × 0,4      (modul Rsense 0,05 Ω)
-   1,7 A -> 0,68 V            1,25 A -> 0,50 V
-   ```
-   Mulai dari **0,50 V** (±1,25 A). Naikkan hanya kalau motor kehilangan langkah.
-   Ukur di pin Vref dengan multimeter, potensiometer diputar pelan.
-3. **Heatsink** terpasang, kipas kecil lebih baik. A4988 tanpa heatsink pada 1,7 A
-   akan kepanasan dan mati sendiri.
-4. **Jangan cabut/colok kabel motor saat daya nyala** — driver langsung rusak.
+- **Microstep S1–S3:** `OFF ON OFF` = 1/8 step = **1600 pulse/rev** (umum pada
+  modul TB6600/TB67S109). Cek tabel di badan modul karena urutan bisa beda batch;
+  kalau berbeda, ikuti tabel modul. Kalau microstep diubah, ubah `MM_PER_STEP` di
+  `web_ui.h` dan kalibrasi ulang `Set Max`.
+- **Arus S4–S6:** pakai baris **3,0 A** (NEMA 23 57DNH ±3 A; umumnya `OFF ON OFF`
+  di tabel modul — cocokkan dengan tulisan di badan modul). Jangan mulai dari
+  1,0/1,5 A: motor NEMA 23 hanya akan getar atau diam. TB6600 maksimal 3,5 A
+  kontinu, jadi jangan pakai motor di atas itu.
+- Tidak ada potensiometer/Vref; arus dan microstep hanya dari DIP.
+
+**Yang perlu diingat:**
+
+1. Firmware memakai `MOTOR_USE_EN 0` karena ENA tidak disambung. GPIO25 dibiarkan
+   LOW. Driver tetap aktif saat diam (TB6600 umumnya mengurangi arus otomatis
+   saat tidak ada pulsa), sehingga carriage vertikal tidak kehilangan torsi tahan.
+2. Kalau memakai A4988/DRV8825 atau menyambung ENA TB6600 (`ENA+` → GPIO25,
+   `ENA−` → GND), set `MOTOR_USE_EN 1` di firmware. Polaritas default sudah
+   `EN_LEVEL_ON LOW`, `EN_LEVEL_OFF HIGH` (aktif LOW).
+3. **Jangan cabut/colok kabel motor saat daya nyala** — driver bisa rusak.
+4. Kabel sinyal 3,3 V dari ESP32 umumnya cukup untuk opto TB6600. Kalau langkah
+   sering hilang di kecepatan tinggi, tambahkan level shifter 3,3 V → 5 V atau
+   pakai wiring common anode 5 V lama.
+5. NEMA 23 3 A + pompa + ESP32 butuh suplai dengan cadangan arus cukup (≥ 4–5 A
+   puncak). Kalau memakai aki 12 V 5 Ah, pantau tegangan saat motor start; suplai
+   motor 24 V terpisah (GND disatukan) memberi torsi jauh lebih baik di kecepatan.
 
 Parameter motor:
 
 | Item | Nilai |
 |---|---|
-| Motor | NEMA 17 tipe 4401, 12 V, 1,7 A/fasa, 0,42 Nm |
+| Motor | NEMA 23 (57 mm), 1,8°/step, 200 step/putaran (mis. 57DNH 3 A) |
 | Langkah per putaran (1/8) | 1600 |
 | Pulley GT2 20T | 40 mm per putaran |
 | Resolusi | 40 langkah/mm (0,025 mm) |
 | Langkah 1200 mm | ±48.000 step |
-| Kecepatan maksimum firmware | 6.666 step/detik (interval ≥ 150 µs) |
-| Waktu tempuh penuh | ±40 detik pada 1.200 step/detik |
-| Driver mati otomatis | 0,9 detik setelah berhenti (pin EN HIGH) |
+| Kecepatan maksimum firmware | **4.000 step/detik** (interval ≥ 250 µs) |
+| Waktu tempuh penuh minimum | 12 detik untuk 48.000 step |
+| Waktu tempuh default | ±40 detik naik (±1.200 step/detik) |
+| Driver saat idle | tetap aktif (ENA kosong; 0,9 s auto-off hanya jika `MOTOR_USE_EN 1`) |
 
 Urutan kabel motor: identifikasi dengan multimeter — dua kabel yang saling
-berhubungan (ada hambatan ±1–3 Ω) adalah satu kumparan. Pasang pasangan itu ke
-1A/1B dan pasangan lainnya ke 2A/2B. Kalau arah putar terbalik, tukar salah satu
-pasangan atau balik polaritas.
+berhubungan (hambatan kumparan NEMA 23 biasanya ±1 Ω) adalah satu kumparan.
+Pasang pasangan itu ke A+/A− dan pasangan lainnya ke B+/B−. Kalau arah putar
+terbalik, tukar salah satu pasangan atau balik polaritas.
 
-
-### Alternatif: driver opto TB6600-style (DC 9–42 V)
-
-Kalau memakai modul *Microstep Driver* dengan terminal ENA±/DIR±/PUL±:
-
-| Driver | ESP32 |
-|---|---|
-| PUL+ / DIR+ / ENA+ | 5 V (satu titik) |
-| PUL− | GPIO26 |
-| DIR− | GPIO27 |
-| ENA− | GPIO25 |
-| VCC / GND | 5 V / GND |
-| V+ / V− | 12 V |
-
-- DIP: S1 ON, S2 OFF, S3 OFF (= 1/8, 1600 pulse/rev) dan S4 ON, S5 ON, S6 OFF (1,5 A).
-- Tidak ada Vref; arus diatur DIP, bukan potensiometer.
-- `EN_LEVEL_ON` di firmware default **HIGH** untuk driver opto. Untuk A4988 ganti jadi LOW.
+> Masih memakai A4988/DRV8825? Set `MOTOR_USE_EN 1` (EN aktif LOW), sambungkan
+> EN ke GPIO25, dan setel Vref = I_target × 0,4 (1,7 A → 0,68 V). Firmware tetap
+> jalan, tetapi batas kecepatan 4.000 step/detik dan dokumentasi utama di sini
+> adalah untuk NEMA 23 + TB6600.
 
 ### Limit switch (2 buah, NO)
 
@@ -230,10 +229,11 @@ Tema dan palet disimpan di HP (localStorage), bukan di ESP32.
 
 Riwayat otomatis tercatat setiap kali menekan JALANKAN.
 
-> Motor NEMA 17 sudah kuat, tetapi tetap usahakan kedua carriage seimbang supaya
-> arus kecil dan driver tidak panas. Kalau motor kehilangan langkah, naikkan Vref
-> sedikit atau turunkan kecepatan jog. Limit switch tetap menghentikan motor
-> sebagai pengaman, tetapi kalibrasi bisa meleset.
+> NEMA 23 sudah kuat, tetapi tetap usahakan kedua carriage seimbang supaya arus
+> kecil dan driver tidak panas. Kalau motor kehilangan langkah, cek DIP arus
+> TB6600 (harus baris 3 A), turunkan kecepatan jog, atau naikkan tegangan suplai
+> motor ke 24 V. Limit switch tetap menghentikan motor sebagai pengaman, tetapi
+> kalibrasi bisa meleset.
 
 ---
 
@@ -274,12 +274,14 @@ curl "http://192.168.4.1/api/tank?reset=1"
 
 Field tambahan di `/api/status`: `usedSec` (detik pompa), `tankPct` (sisa %),
 `water` (float kritis), `waterWarn` (LED kuning), `limTop` / `limBot` (status
-mentah limit switch), `motorOn` (driver A4988 sedang aktif).
+mentah limit switch), `motorOn` (driver TB6600 dianggap aktif; dengan
+`MOTOR_USE_EN 0` nilainya selalu `true`).
 
 Untuk mendiagnosis motor tanpa multimeter, panggil `/api/step?n=200&d=1`
 (naik 200 step) lalu `/api/step?n=200&d=-1` (turun 200 step). Motor harus
 berputar halus. Kalau bergetar tapi tidak berputar, biasanya urutan kabel
-kumparan salah. Kalau sama sekali diam, cek Vref, EN, dan kapasitor VMOT.
+kumparan salah atau DIP arus TB6600 masih 1,0/1,5 A. Kalau sama sekali diam,
+cek VCC TB6600, DIP microstep/arus, kabel PUL+/DIR+, dan ground bersama.
 
 ---
 
@@ -299,12 +301,12 @@ Setelah firmware pertama masuk, update berikutnya tidak perlu colok USB:
 
 | Gejala | Penyebab / solusi |
 |---|---|
-| Motor diam, cuma getar | urutan kabel kumparan salah — pasangkan 1A/1B dan 2A/2B sesuai multimeter |
-| Motor tidak bergerak sama sekali | EN tidak terhubung, Vref = 0, atau VMOT tanpa 12 V |
-| Motor berputar tapi tidak mengangkat | belt terlalu kencang / carriage tidak seimbang; naikkan Vref ke 0,6 V |
+| Motor diam, cuma getar | urutan kabel kumparan salah, atau DIP arus TB6600 belum 3 A — pasangkan A+/A− dan B+/B− sesuai multimeter |
+| Motor tidak bergerak sama sekali | VCC TB6600 belum dapat 12–24 V, PUL+/DIR+ salah pin, ground tidak disatukan, atau DIP microstep di posisi NC |
+| Motor berputar tapi tidak mengangkat | belt terlalu kencang / carriage tidak seimbang, arus DIP kurang, atau tegangan suplai motor terlalu rendah |
 | Motor gerak tapi arah kebalik | tukar salah satu pasangan kabel motor, atau balik `PIN_DIR` |
-| Motor kehilangan langkah saat mulai | turunkan kecepatan jog, pastikan kapasitor 100 µF terpasang |
-| A4988 sangat panas / mati sendiri | Vref terlalu tinggi — turunkan ke 0,5 V dan pasang heatsink |
+| Motor kehilangan langkah saat mulai/cepat | turunkan kecepatan jog, cek arus DIP 3 A, pendekkan kabel motor, atau naikkan suplai motor ke 24 V |
+| TB6600 sangat panas / mati sendiri | arus DIP terlalu tinggi untuk motor, ventilasi kurang, atau motor melebihi 3,5 A |
 | Home tidak berhenti | Limit switch tidak terbaca — cek wiring, harus LOW saat ditekan |
 | Suhu/kelembapan `--` | DHT22 salah pin / butuh pull-up 10k / kabel terlalu panjang |
 | Pompa nyala terus | Relay aktif LOW — ganti `digitalWrite` jadi terbalik |
